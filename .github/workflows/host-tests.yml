@@ -17,6 +17,14 @@ jobs:
       - name: Input gesture state machine
         run: sh tests/host/run_tembed_gestures_test.sh
 
+      - name: PN532 bring-up sequence
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined \
+            -Icomponents/furi_hal \
+            tests/host/pn532_link_test.c components/furi_hal/pn532_link.c \
+            -o /tmp/pn532_link_test
+          /tmp/pn532_link_test
+
       - name: Momentum settings core
         run: |
           cc -std=c11 -Wall -Ilib -Ilib/momentum \

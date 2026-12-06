@@ -56,8 +56,7 @@ The UI uses only standard Up, Down, OK, and Back events. On T-Embed, rotary cloc
 
 - **Start/Stop Session** validates the SD card and required web/packs assets before starting the S3 service.
 - **Dashboard** shows the hotspot IP and SSID, selected game, player/phone counts, and last event. OK ends the current round.
-- **Games** contains all 40 games, including the 20-game expansion documented in
-  `docs/HOTSPOT_ARCADE_20_GAMES_PLAN.md`.
+- **Games** contains all 40 games.
 - **Leaderboard** sorts joined players by score; OK resets scores.
 - **Console** shows a copied service log; OK refreshes it.
 - **Set SSID** saves a 1–32 character hotspot name. A running session keeps its current name until restarted.

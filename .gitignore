@@ -71,8 +71,6 @@ node_modules/
 
 # Code navigation
 /compile_commands.json
-/.serena/cache/
-/.serena/compile_commands.json
-/.serena/project.local.yml
+/.serena/
 /tags
 /cscope.*

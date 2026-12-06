@@ -2,20 +2,17 @@
  * @file board.h
  * Board selection header — includes the active board definition.
  *
- * Select board via CMake: -DFLIPPER_BOARD=waveshare_c6_1.9
+ * The only supported board is the LilyGo T-Embed CC1101 (Plus).
  * The build system defines BOARD_INCLUDE to the correct header path.
  */
 
 #pragma once
 
 #if defined(BOARD_INCLUDE)
-/* CMake sets BOARD_INCLUDE to e.g. "boards/board_waveshare_c6_1.9.h" */
+/* CMake sets BOARD_INCLUDE to "board_lilygo_t_embed_cc1101.h" */
 #include BOARD_INCLUDE
-#elif defined(BOARD_WAVESHARE_C6_1_9)
-#include "board_waveshare_c6_1.9.h"
 #else
-/* Default board */
-#include "board_waveshare_c6_1.9.h"
+#include "board_lilygo_t_embed_cc1101.h"
 #endif
 
 /* Sanity check: every board must define these */

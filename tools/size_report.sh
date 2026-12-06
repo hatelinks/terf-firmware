@@ -34,5 +34,6 @@ echo
 echo "### Largest archives (flash total, top 20)"
 echo
 echo '```'
-"${PY}" -m esp_idf_size --archives "${MAP}" | sed -n "/Per-archive/,\$p" | head -22
+# awk reads all input, so the pipe never breaks under pipefail.
+"${PY}" -m esp_idf_size --archives "${MAP}" | awk '/Per-archive/ {f = 1} f && n++ < 22'
 echo '```'

@@ -8,6 +8,7 @@
 #include <momentum/settings.h>
 #include <stdint.h>
 #include <u8g2_glue.h>
+#include <perf_probe.h>
 
 const CanvasFontParameters canvas_font_params[FontTotalNumber] = {
     [FontPrimary] = {.leading_default = 12, .leading_min = 11, .height = 8, .descender = 2},
@@ -72,6 +73,18 @@ void canvas_reset(Canvas* canvas) {
 
 void canvas_commit(Canvas* canvas) {
     furi_check(canvas);
+#ifndef PERF_OVERLAY_DISABLED
+    {
+        /* Debug overlay (perf_probe): fps, free heap/PSRAM, last input latency. */
+        char perf_text[40];
+        perf_overlay_text(perf_text, sizeof(perf_text));
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_box(canvas, 0, 57, 128, 7);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_set_font(canvas, FontKeyboard);
+        canvas_draw_str(canvas, 0, 63, perf_text);
+    }
+#endif
     u8g2_SendBuffer(&canvas->fb);
 
     // Send framebuffer to physical display

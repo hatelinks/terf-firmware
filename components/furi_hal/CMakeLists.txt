@@ -47,7 +47,7 @@ set(FURI_HAL_SRCS
 )
 
 set(FURI_HAL_REQUIRES
-    furi toolbox input driver esp_lcd fatfs sdmmc datetime
+    furi perf_probe toolbox input driver esp_lcd fatfs sdmmc datetime
     ble_hid ble_serial ble_profile furi_ble flipper_protobuf
     nimble_glue bt
     esp_adc esp_driver_rmt esp_driver_i2s nvs_flash

@@ -1,0 +1,25 @@
+name: Perf budget
+on:
+  workflow_run:
+    workflows: ["Build Flipper ESP32 Variants"]
+    types: [completed]
+  workflow_dispatch:
+jobs:
+  budget:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: flipper-lilygo-t-embed-cc1101
+          path: out
+          run-id: ${{ github.event.workflow_run.id || github.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Size report and budget (warning only)
+        run: |
+          python3 tools/perf/size_report.py out/furi_esp32.bin --baseline tools/perf/baseline.json -o /tmp/size.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/perf/perf_budget.py /tmp/size.json tools/perf/baseline.json

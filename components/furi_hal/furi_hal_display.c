@@ -21,6 +21,7 @@
 #include <esp_lcd_panel_vendor.h>
 #include <esp_lcd_panel_ops.h>
 #include <freertos/semphr.h>
+#include <perf_probe.h>
 
 static const char* TAG = "FuriHalDisplay";
 
@@ -476,6 +477,7 @@ void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
     }
 
     furi_hal_spi_bus_unlock();
+    perf_frame_done();
 }
 
 void furi_hal_display_set_backlight(uint8_t brightness) {

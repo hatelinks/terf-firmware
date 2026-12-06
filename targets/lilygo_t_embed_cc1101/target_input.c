@@ -24,6 +24,7 @@
 #include <boards/board.h>
 #include <driver/gpio.h>
 #include <esp_err.h>
+#include <perf_probe.h>
 
 #define TAG "InputEncoder"
 
@@ -105,6 +106,7 @@ static void input_publish(FuriPubSub* pubsub, InputKey key, InputType type, uint
         .key = key,
         .type = type,
     };
+    perf_input_event();
     furi_pubsub_publish(pubsub, &event);
 }
 

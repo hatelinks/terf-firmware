@@ -15,5 +15,5 @@ idf_component_register(
         "${TARGET_INPUT_DIR}/target_input.c"
     INCLUDE_DIRS "." "${CMAKE_CURRENT_LIST_DIR}/../../targets"
     REQUIRES furi
-    PRIV_REQUIRES furi_hal
+    PRIV_REQUIRES furi_hal perf_probe
 )

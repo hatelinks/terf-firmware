@@ -1,0 +1,25 @@
+name: Host tests
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Input gesture state machine
+        run: sh tests/host/run_tembed_gestures_test.sh
+
+      - name: Momentum settings core
+        run: |
+          cc -std=c11 -Wall -Ilib -Ilib/momentum \
+            tests/host/momentum_core_test.c lib/momentum/settings_core.c \
+            -o /tmp/momentum_core_test -lm
+          /tmp/momentum_core_test

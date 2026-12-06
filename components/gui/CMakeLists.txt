@@ -46,7 +46,7 @@ idf_component_register(
     # ".." puts components/ on the path so the menu's PS4 style can reach
     # <dolphin/dolphin.h>, which is a shim forwarding into applications/.
     PRIV_INCLUDE_DIRS ".."
-    REQUIRES furi furi_hal u8g2 toolbox input notification assets mlib datetime storage momentum
+    REQUIRES furi furi_hal perf_probe u8g2 toolbox input notification assets mlib datetime storage momentum
              locale
 )
 

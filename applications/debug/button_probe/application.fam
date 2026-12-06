@@ -1,0 +1,11 @@
+App(
+    appid="button_probe",
+    name="Button Probe",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="button_probe_app",
+    icon="A_GPIO_14",
+    requires=["gui", "storage"],
+    stack_size=4 * 1024,
+    order=200,
+    fap_category="Tools",
+)

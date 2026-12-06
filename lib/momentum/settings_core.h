@@ -66,6 +66,8 @@ typedef struct {
     bool lockscreen_transparent;
     bool lockscreen_skip_animation;
     bool scroll_marquee;
+    /* Wheel scroll acceleration: fast turns move several items per detent. */
+    bool scroll_accel;
     bool midnight_format_00;
     bool popup_overlay;
     bool status_icons;

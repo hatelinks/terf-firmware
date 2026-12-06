@@ -99,6 +99,11 @@ APPS = [
 # and every other board.
 APPS += [
     "momentum_app",
+    # Wheel/back-key gestures: actions (home, lock, screenshot, power off)
+    # and the on-screen hints. The driver side lives in target_input.c.
+    "input_gestures",
+    # Diagnostic: shows which GPIO or charger register reacts to a key press.
+    "button_probe",
     # Configurable macro controller (BLE HID or native USB HID).
     "macro_pad",
     # FIDO U2F over USB HID (USB-OTG on the ESP32-S3).

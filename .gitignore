@@ -68,3 +68,11 @@ node_modules/
 *.iml
 .externalNativeBuild/
 .cxx/
+
+# Code navigation
+/compile_commands.json
+/.serena/cache/
+/.serena/compile_commands.json
+/.serena/project.local.yml
+/tags
+/cscope.*

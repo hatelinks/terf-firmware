@@ -10,6 +10,7 @@
 #include <esp_heap_caps.h>
 #include <esp_rom_uart.h>
 #include <esp_ota_ops.h>
+#include <perf_probe.h>
 
 static const char* TAG = "Main";
 
@@ -129,6 +130,9 @@ static void furi_log_esp_callback(const uint8_t* data, size_t size, void* contex
 }
 
 void app_main(void) {
+    perf_init(NULL);
+    perf_mark("app_main");
+    perf_start_periodic_log();
     ESP_LOGI(TAG, "Starting Furi Core on ESP32...");
 
     // ESP-IDF: Scheduler is already running!
@@ -192,6 +196,9 @@ void app_main(void) {
     for(size_t i = 0; i < FLIPPER_ON_SYSTEM_START_COUNT; i++) {
         FLIPPER_ON_SYSTEM_START[i]();
     }
+
+    perf_mark("services_ready");
+    perf_arm_menu_mark();
 
     ESP_LOGI(
         TAG,

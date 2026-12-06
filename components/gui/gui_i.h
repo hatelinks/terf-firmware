@@ -65,6 +65,13 @@ struct Gui {
     FuriPubSub* input_events;
     uint8_t ongoing_input;
     ViewPort* ongoing_input_view_port;
+
+    // System overlay drawn above every layer (gesture hints)
+    GuiOverlayDrawCallback overlay_callback;
+    void* overlay_context;
+    // Copy of the last frame without the overlay (screenshots)
+    uint8_t* snapshot;
+    size_t snapshot_size;
 };
 
 /** Find enabled ViewPort in ViewPortArray

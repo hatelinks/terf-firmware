@@ -899,6 +899,14 @@ static void momentum_settings_scroll_changed(VariableItem* item) {
     app->dirty = true;
 }
 
+static void momentum_settings_scroll_accel_changed(VariableItem* item) {
+    MomentumSettingsApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, index ? "ON" : "OFF");
+    app->settings.scroll_accel = momentum_unlock_anim_values[index];
+    app->dirty = true;
+}
+
 static void momentum_settings_time_format_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, momentum_time_format_text[index]);
@@ -1692,6 +1700,16 @@ static void momentum_settings_show_page(
         value_index = app->settings.scroll_marquee ? 1U : 0U;
         variable_item_set_current_value_index(item, value_index);
         variable_item_set_current_value_text(item, value_index ? "Marquee" : "Standard");
+
+        item = variable_item_list_add(
+            app->variable_item_list,
+            "Scroll Accel",
+            COUNT_OF(momentum_unlock_anim_values),
+            momentum_settings_scroll_accel_changed,
+            app);
+        value_index = app->settings.scroll_accel ? 1U : 0U;
+        variable_item_set_current_value_index(item, value_index);
+        variable_item_set_current_value_text(item, value_index ? "ON" : "OFF");
 
         item = variable_item_list_add(
             app->variable_item_list,

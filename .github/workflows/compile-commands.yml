@@ -1,0 +1,76 @@
+name: Compile commands
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, master]
+  pull_request:
+    paths:
+      - .github/workflows/compile-commands.yml
+      - tools/codenav/**
+
+jobs:
+  compile-commands:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y git wget flex bison gperf python3 python3-pip python3-venv \
+            cmake ninja-build ccache libffi-dev libssl-dev libusb-1.0-0
+
+      - name: Cache ESP-IDF
+        uses: actions/cache@v6
+        id: idf-cache
+        with:
+          path: ~/esp/esp-idf
+          key: esp-idf-v5.4.1
+          restore-keys: esp-idf-v5.4.1
+
+      - name: Clone ESP-IDF v5.4.1
+        if: steps.idf-cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/esp
+          git clone --branch v5.4.1 --depth 1 --recursive --shallow-submodules \
+            https://github.com/espressif/esp-idf.git ~/esp/esp-idf
+
+      - name: Cache ESP-IDF tools
+        uses: actions/cache@v6
+        id: idf-tools-cache
+        with:
+          path: ~/.espressif
+          key: esp-idf-tools-v5.4.1
+
+      - name: Install ESP-IDF tools
+        if: steps.idf-tools-cache.outputs.cache-hit != 'true'
+        run: ~/esp/esp-idf/install.sh esp32s3
+
+      - name: Configure
+        run: |
+          source ~/esp/esp-idf/export.sh
+          python -m pip install Pillow
+          rm -f sdkconfig build_t_embed/sdkconfig
+          export IDF_TARGET=esp32s3
+          idf.py -B build_t_embed -DFLIPPER_BOARD=lilygo_t_embed_cc1101 set-target esp32s3
+          idf.py -B build_t_embed -DFLIPPER_BOARD=lilygo_t_embed_cc1101 reconfigure
+
+      - name: Normalize paths
+        run: |
+          mkdir -p out
+          sed -e "s#${GITHUB_WORKSPACE}#__REPO__#g" \
+              -e "s#${HOME}/esp/esp-idf#__IDF__#g" \
+              -e "s#${HOME}/.espressif#__ESPRESSIF__#g" \
+              build_t_embed/compile_commands.json > out/compile_commands.json
+          cp -R build_t_embed/config out/config
+          echo "entries: $(grep -c '"file"' out/compile_commands.json)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: compile-commands
+          path: out/
+          retention-days: 30

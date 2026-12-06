@@ -1,0 +1,16 @@
+App(
+    appid="input_gestures",
+    name="InputGesturesSrv",
+    apptype=FlipperAppType.SERVICE,
+    entry_point="input_gestures_srv",
+    cdefines=["SRV_INPUT_GESTURES"],
+    requires=[
+        "input",
+        "gui",
+        "loader",
+        "power",
+        "storage",
+    ],
+    stack_size=4 * 1024,
+    order=120,
+)

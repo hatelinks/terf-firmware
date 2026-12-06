@@ -32,6 +32,7 @@ set(FURI_HAL_SRCS
     "furi_hal_spi.c"
     "furi_hal_subghz.c"
     "furi_hal_nfc.c"
+    "pn532_link.c"
     "furi_hal_random.c"
     "furi_hal_sd.c"
     "furi_hal_touch.c"

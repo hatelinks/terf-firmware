@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <stdbool.h>
+#include "pn532_link.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -577,6 +578,14 @@ bool furi_hal_nfc_pn532_mf_is_authed(void);
  * @brief Clear PN532 Mifare Classic auth state.
  */
 void furi_hal_nfc_pn532_mf_deauth(void);
+
+/**
+ * @brief Result of the last PN532 bring-up (attempts, firmware, bus recovery).
+ *
+ * @param[out] report where to store the result
+ * @return false if no bring-up has run yet
+ */
+bool furi_hal_nfc_pn532_link_report(Pn532LinkReport* report);
 
 #ifdef __cplusplus
 }

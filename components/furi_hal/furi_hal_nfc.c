@@ -25,8 +25,10 @@
 #if BOARD_HAS_NFC
 
 #include <driver/i2c.h>
+#include "pn532_link.h"
 #include <driver/gpio.h>
 #include <esp_timer.h>
+#include <esp_rom_sys.h>
 #include <string.h>
 
 /* ──────────────────────────── PN532 Protocol Constants ──────────────────── */
@@ -426,10 +428,94 @@ static FuriHalNfcError pn532_status_to_error(uint8_t status) {
     }
 }
 
+/* Bring-up helpers for pn532_link: the sequence itself (reset, probe, retries)
+ * lives in pn532_link.c, these only touch the pins and the I2C port. */
+static Pn532LinkReport pn532_last_link_report;
+static bool pn532_link_valid;
+
+static bool pn532_link_probe(void* ctx) {
+    (void)ctx;
+    i2c_cmd_handle_t cmd = i2c_cmd_link_create();
+    if(!cmd) return false;
+    i2c_master_start(cmd);
+    i2c_master_write_byte(cmd, (PN532_I2C_ADDR << 1) | I2C_MASTER_WRITE, true);
+    i2c_master_stop(cmd);
+    esp_err_t err = i2c_master_cmd_begin(BOARD_NFC_I2C_PORT, cmd, pdMS_TO_TICKS(30));
+    i2c_cmd_link_delete(cmd);
+    return err == ESP_OK;
+}
+
+#ifdef BOARD_PIN_NFC_RST
+static void pn532_link_rst(void* ctx, bool level) {
+    (void)ctx;
+    gpio_set_level(BOARD_PIN_NFC_RST, level ? 1 : 0);
+}
+#endif
+
+/* Frees a bus that a half-finished transfer left held low: clock out up to
+ * nine pulses until SDA is released, then restore the I2C pin routing. */
+static void pn532_link_bus_recover(void* ctx) {
+    (void)ctx;
+    const gpio_num_t sda = (gpio_num_t)BOARD_PIN_NFC_SDA;
+    const gpio_num_t scl = (gpio_num_t)BOARD_PIN_NFC_SCL;
+
+    gpio_reset_pin(sda);
+    gpio_reset_pin(scl);
+    gpio_set_direction(sda, GPIO_MODE_INPUT_OUTPUT_OD);
+    gpio_set_direction(scl, GPIO_MODE_INPUT_OUTPUT_OD);
+    gpio_set_pull_mode(sda, GPIO_PULLUP_ONLY);
+    gpio_set_pull_mode(scl, GPIO_PULLUP_ONLY);
+    gpio_set_level(sda, 1);
+    gpio_set_level(scl, 1);
+    esp_rom_delay_us(10);
+
+    for(int i = 0; i < 9 && gpio_get_level(sda) == 0; i++) {
+        gpio_set_level(scl, 0);
+        esp_rom_delay_us(10);
+        gpio_set_level(scl, 1);
+        esp_rom_delay_us(10);
+    }
+    /* STOP condition: SDA rises while SCL is high. */
+    gpio_set_level(sda, 0);
+    esp_rom_delay_us(10);
+    gpio_set_level(scl, 1);
+    esp_rom_delay_us(10);
+    gpio_set_level(sda, 1);
+    esp_rom_delay_us(10);
+
+    i2c_config_t conf = {
+        .mode = I2C_MODE_MASTER,
+        .sda_io_num = BOARD_PIN_NFC_SDA,
+        .scl_io_num = BOARD_PIN_NFC_SCL,
+        .sda_pullup_en = GPIO_PULLUP_ENABLE,
+        .scl_pullup_en = GPIO_PULLUP_ENABLE,
+        .master.clk_speed = 100000,
+    };
+    i2c_param_config(BOARD_NFC_I2C_PORT, &conf);
+}
+
+static bool pn532_link_get_firmware(void* ctx, uint8_t fw[4]) {
+    (void)ctx;
+    uint8_t cmd[] = {PN532_CMD_GETFIRMWAREVERSION};
+    uint8_t resp[4];
+    size_t resp_len = sizeof(resp);
+    if(pn532_send_command(cmd, sizeof(cmd), resp, &resp_len, 500) != FuriHalNfcErrorNone ||
+       resp_len != sizeof(resp)) {
+        return false;
+    }
+    memcpy(fw, resp, sizeof(resp));
+    return true;
+}
+
+static void pn532_link_delay(void* ctx, uint32_t ms) {
+    (void)ctx;
+    furi_delay_ms(ms);
+}
+
 /* Shared by furi_hal_nfc_init() (onboard, at boot) and
- * furi_hal_nfc_set_use_qwiic() (either bus, at runtime): I2C install +
- * GetFirmwareVersion + SAMConfiguration + retry config, all against
- * whatever nfc_i2c_port/nfc_sda_gpio/nfc_scl_gpio currently point at. */
+ * furi_hal_nfc_set_use_qwiic() (either bus, at runtime): I2C install, reset and
+ * wake-up with retries, firmware check, SAMConfiguration and retry config, all
+ * against whatever nfc_i2c_port/nfc_sda_gpio/nfc_scl_gpio currently point at. */
 static FuriHalNfcError pn532_handshake(void) {
     esp_err_t err = pn532_i2c_init();
     if(err != ESP_OK) {
@@ -437,24 +523,46 @@ static FuriHalNfcError pn532_handshake(void) {
         return FuriHalNfcErrorCommunication;
     }
 
-    furi_delay_ms(150);
+    Pn532LinkOps ops = {
+        .ctx = NULL,
+        .rst_set = NULL,
+        .probe = pn532_link_probe,
+        .bus_recover = pn532_link_bus_recover,
+        .get_firmware = pn532_link_get_firmware,
+        .delay_ms = pn532_link_delay,
+    };
+#ifdef BOARD_PIN_NFC_RST
+    /* RST is wired to the onboard chip only; an external module has no such line. */
+    if(nfc_i2c_port == (i2c_port_t)BOARD_NFC_I2C_PORT_DEFAULT) ops.rst_set = pn532_link_rst;
+#endif
 
-    /* Verify PN532 with GetFirmwareVersion */
-    uint8_t cmd[] = {PN532_CMD_GETFIRMWAREVERSION};
-    uint8_t resp[4];
-    size_t resp_len = sizeof(resp);
-    FuriHalNfcError nfc_err = pn532_send_command(cmd, sizeof(cmd), resp, &resp_len, 2000);
-    if(nfc_err != FuriHalNfcErrorNone || resp_len != sizeof(resp)) {
-        FURI_LOG_E(TAG, "PN532 not found");
+    Pn532LinkReport report;
+    bool up = pn532_link_bring_up(&ops, &report);
+    pn532_last_link_report = report;
+    pn532_link_valid = true;
+    if(!up) {
+        FURI_LOG_E(
+            TAG,
+            "PN532 not found after %u attempts: %s",
+            (unsigned)report.attempts,
+            pn532_link_result_text(report.result));
         return FuriHalNfcErrorCommunication;
     }
 
-    FURI_LOG_I(TAG, "PN532 IC=0x%02X FW=%d.%d Support=0x%02X", resp[0], resp[1], resp[2], resp[3]);
+    FURI_LOG_I(
+        TAG,
+        "PN532 IC=0x%02X FW=%d.%d Support=0x%02X (attempt %u%s)",
+        report.fw[0],
+        report.fw[1],
+        report.fw[2],
+        report.fw[3],
+        (unsigned)report.attempts,
+        report.bus_recovered ? ", bus recovered" : "");
 
     /* SAM Configuration: normal mode, timeout=0x14 (1s), use IRQ pin
      * (matches Adafruit_PN532::SAMConfig) */
     uint8_t sam_cmd[] = {PN532_CMD_SAMCONFIGURATION, 0x01, 0x14, 0x01};
-    nfc_err = pn532_send_command(sam_cmd, sizeof(sam_cmd), NULL, NULL, 1000);
+    FuriHalNfcError nfc_err = pn532_send_command(sam_cmd, sizeof(sam_cmd), NULL, NULL, 1000);
     if(nfc_err != FuriHalNfcErrorNone) {
         FURI_LOG_E(TAG, "SAM config failed");
         return FuriHalNfcErrorCommunication;
@@ -466,6 +574,12 @@ static FuriHalNfcError pn532_handshake(void) {
     pn532_send_command(retry_cmd, sizeof(retry_cmd), NULL, NULL, 1000);
 
     return FuriHalNfcErrorNone;
+}
+
+bool furi_hal_nfc_pn532_link_report(Pn532LinkReport* report) {
+    if(!pn532_link_valid || !report) return false;
+    *report = pn532_last_link_report;
+    return true;
 }
 
 /* ──────────────────────────── HAL Public API ─────────────────────────────── */
@@ -503,7 +617,11 @@ FuriHalNfcError furi_hal_nfc_init(void) {
 #endif
 
     FuriHalNfcError err = pn532_handshake();
-    if(err != FuriHalNfcErrorNone) return err;
+    if(err != FuriHalNfcErrorNone) {
+        /* Stay retryable: furi_hal_nfc_acquire() runs the handshake again. */
+        nfc_hal_ready = false;
+        return err;
+    }
 
     nfc_hal_ready = true;
     pn532_target_number = 0;
@@ -555,8 +673,25 @@ FuriHalNfcError furi_hal_nfc_is_hal_ready(void) {
     return nfc_hal_ready ? FuriHalNfcErrorNone : FuriHalNfcErrorCommunication;
 }
 
+#define NFC_REINIT_MIN_INTERVAL_MS 2000U
+
 FuriHalNfcError furi_hal_nfc_acquire(void) {
     furi_check(furi_mutex_acquire(nfc_mutex, FuriWaitForever) == FuriStatusOk);
+    if(!nfc_hal_ready) {
+        /* The chip may have missed boot (late power, stuck bus): try again,
+         * at most once per interval, instead of staying dead until reboot. */
+        static uint32_t last_try_tick;
+        static bool tried;
+        uint32_t now = furi_get_tick();
+        if(!tried || (now - last_try_tick) >= NFC_REINIT_MIN_INTERVAL_MS) {
+            tried = true;
+            last_try_tick = now;
+            if(pn532_handshake() == FuriHalNfcErrorNone) {
+                nfc_hal_ready = true;
+                pn532_target_number = 0;
+            }
+        }
+    }
     if(!nfc_hal_ready) {
         furi_mutex_release(nfc_mutex);
         return FuriHalNfcErrorCommunication;

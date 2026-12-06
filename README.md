@@ -1,23 +1,43 @@
+<p align="right"><b>English</b> | <a href="README.uk.md">Українська</a></p>
+
 # TERF firmware
 
-Furi OS firmware for the **LilyGo T-Embed CC1101 Plus** (ESP32-S3, 16 MB flash, 8 MB PSRAM,
-CC1101, PN532, nRF24L01, IR, microphone, RGB ring, microSD).
+Furi OS firmware for the **LilyGo T-Embed CC1101 Plus**: ESP32-S3, 16 MB flash, 8 MB PSRAM,
+CC1101, PN532, nRF24L01, IR, microphone, RGB ring, microSD.
+
+[![Language: English](https://img.shields.io/badge/lang-English-blue)](README.md)
+[![Мова: українська](https://img.shields.io/badge/%D0%BC%D0%BE%D0%B2%D0%B0-%D1%83%D0%BA%D1%80%D0%B0%D1%97%D0%BD%D1%81%D1%8C%D0%BA%D0%B0-yellow)](README.uk.md)
+[![License: AGPL-3.0](https://img.shields.io/badge/license-AGPL--3.0-green)](LICENSE)
 
 TERF is a fork of [Momentum T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed),
-which is built on [Sor3nt's Flipper Zero ESP32 port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port)
-and the [Momentum](https://github.com/Next-Flip/Momentum-Firmware) feature set. The goal is a
-firmware tuned for this one device, with the Bruce JavaScript API on top of Furi OS.
+built on [Sor3nt's Flipper Zero ESP32 port](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port)
+and the [Momentum](https://github.com/Next-Flip/Momentum-Firmware) feature set. It targets one
+device only and is tuned for it.
 
 > Use it only on your own hardware, or with written permission from the owner.
 
+## Status
+
+Early development. Expect breaking changes. Back up the full flash before the first install
+(see [docs/FLASHING.md](docs/FLASHING.md)).
+
+## Features
+
+- **Controls built for the wheel.** Interrupt-driven rotary encoder, push, and a back key, with
+  gestures such as home, lock and screenshot ([docs/INPUT_T_EMBED.md](docs/INPUT_T_EMBED.md)).
+- **Bruce JavaScript API.** Runs Bruce-compatible `.js` scripts next to the Flipper JS runtime.
+- **Color UI** on the 320x170 display.
+- **Speed.** A perf probe and a CI perf budget keep frame time and size under control.
+- **Radios and interfaces:** Sub-GHz (CC1101), NFC (PN532), nRF24L01, infrared, BLE, Wi-Fi, USB,
+  microphone, RGB ring, microSD.
+
 ## What is different from the upstream fork
 
-- **One board.** Only the T-Embed CC1101 (Plus). Waveshare C6 and DIY ESP32-S3 support is removed.
+- **One board.** Only the T-Embed CC1101 (Plus). Waveshare C6 and DIY ESP32-S3 are removed.
 - **No jammers.** Sub-GHz, IR and nRF24 jammers are removed from the firmware and the SD package.
-  Owning a jammer is illegal in Switzerland. CI fails if jammer strings appear in a build.
-- **One firmware on the chip.** No Dual Boot, no OTA. The firmware gets one 8 MB app partition,
-  a coredump partition and a large data partition. Updates are flashed over USB.
-- **Removed:** Wardriving, SMB browser, Streaming (AirPlay, Chromecast, DLNA), WiFi firmware and
+  CI fails if jammer strings appear in a build.
+- **One firmware on the chip.** No Dual Boot, no OTA. Updates are flashed over USB.
+- **Removed:** Wardriving, SMB browser, Streaming (AirPlay, Chromecast, DLNA), Wi-Fi firmware and
   SD updates.
 
 ## Flash layout (16 MB)
@@ -37,8 +57,8 @@ Source: [`partitions.csv`](partitions.csv).
 ## Install
 
 - **Browser:** the web flasher on this repository's GitHub Pages site (Chrome or Edge).
-- **esptool:** see [docs/FLASHING.md](docs/FLASHING.md). It also covers the full flash backup
-  you should take first, and how to go back to the previous firmware.
+- **esptool:** see [docs/FLASHING.md](docs/FLASHING.md). It covers the full flash backup you
+  should take first, and how to go back to the previous firmware.
 
 After flashing, extract [`sdcard.zip`](sdcard.zip) to the root of a FAT32 microSD card.
 
@@ -57,13 +77,32 @@ Every push and pull request is built by GitHub Actions. The artifact contains `f
 `furi_esp32.elf`, `furi_esp32.map`, the bootloader, the partition table, a merged image for
 `0x0` and a size report. Tags `vX.Y.Z` publish a GitHub Release and update the web flasher.
 
-### Reading a crash dump
+To read a crash dump, use the `furi_esp32.elf` from the same build as the firmware on the device:
 
 ```sh
 idf.py -B build_t_embed coredump-info -p /dev/cu.usbmodem101
 ```
 
-Use the `furi_esp32.elf` from the same build as the firmware on the device.
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `applications/` | system and main apps |
+| `applications_user/` | external apps |
+| `components/`, `lib/` | Furi core and libraries |
+| `targets/` | board support for the T-Embed CC1101 |
+| `main/` | ESP-IDF entry point |
+| `sdcard/`, `sdcard.zip` | files for the microSD card |
+| `docs/` | flashing, input and design notes |
+| `tests/`, `tools/` | host tests and build tooling |
+| `web/` | web flasher |
+
+## Legal
+
+Transmitting, jamming or connecting to systems you do not own is illegal in most countries,
+and owning a jammer is illegal in Switzerland. Radio, Wi-Fi, BadUSB and NFC emulation features
+are for your own devices or with written permission. You are responsible for how you use this
+firmware.
 
 ## License
 
@@ -72,3 +111,11 @@ TERF as a whole is distributed under the **GNU Affero General Public License v3.
 ESP32 ports ([LICENSES/GPL-3.0.txt](LICENSES/GPL-3.0.txt)) with AGPL-3.0 code ported from Bruce;
 GPL-3.0 section 13 allows this combination. Third-party code and its licenses are listed in
 [THIRD_PARTY.md](THIRD_PARTY.md) and per directory in [CREDITS.md](CREDITS.md).
+
+## Acknowledgements
+
+[Momentum](https://github.com/Next-Flip/Momentum-Firmware),
+[Sor3nt](https://github.com/Sor3nt/Flipper-Zero-ESP32-Port),
+[Momentum T-Embed](https://github.com/ElicoftZ/Momuntum_Flipper_For_T_Embed),
+[Flipper Zero](https://github.com/flipperdevices/flipperzero-firmware) and
+[Bruce](https://github.com/pr3y/Bruce).

@@ -25,6 +25,7 @@
 
 #include <rpc/rpc_app.h>
 #include <storage/storage.h>
+#include <toolbox/bruce_paths.h>
 #include <dialogs/dialogs.h>
 
 #include <notification/notification_messages.h>

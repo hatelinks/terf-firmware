@@ -96,6 +96,12 @@ void subghz_scene_start_on_enter(void* context) {
         subghz->submenu, "Saved", SubmenuIndexSaved, subghz_scene_start_submenu_callback, subghz);
     submenu_add_item(
         subghz->submenu,
+        "Saved (Bruce)",
+        SubmenuIndexSavedBruce,
+        subghz_scene_start_submenu_callback,
+        subghz);
+    submenu_add_item(
+        subghz->submenu,
         "Add Manually",
         SubmenuIndexAddManually,
         subghz_scene_start_submenu_callback,
@@ -187,6 +193,16 @@ bool subghz_scene_start_on_event(void* context, SceneManagerEvent event) {
         } else if(event.event == SubmenuIndexSaved) {
             scene_manager_set_scene_state(
                 subghz->scene_manager, SubGhzSceneStart, SubmenuIndexSaved);
+            furi_string_set(subghz->file_path, SUBGHZ_APP_FOLDER);
+            scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSaved);
+            return true;
+        } else if(event.event == SubmenuIndexSavedBruce) {
+            scene_manager_set_scene_state(
+                subghz->scene_manager, SubGhzSceneStart, SubmenuIndexSavedBruce);
+            Storage* storage = furi_record_open(RECORD_STORAGE);
+            storage_simply_mkdir(storage, BRUCE_SUBGHZ_FOLDER);
+            furi_record_close(RECORD_STORAGE);
+            furi_string_set(subghz->file_path, BRUCE_SUBGHZ_FOLDER);
             scene_manager_next_scene(subghz->scene_manager, SubGhzSceneSaved);
             return true;
         } else if(event.event == SubmenuIndexAddManually) {

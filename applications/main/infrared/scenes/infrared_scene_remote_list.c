@@ -1,3 +1,4 @@
+#include <string.h>
 #include "../infrared_app_i.h"
 
 static int32_t infrared_scene_remote_list_task_callback(void* context) {
@@ -12,7 +13,11 @@ static int32_t infrared_scene_remote_list_task_callback(void* context) {
 static void infrared_scene_remote_list_select_and_load(InfraredApp* infrared) {
     DialogsFileBrowserOptions browser_options;
     dialog_file_browser_set_basic_options(&browser_options, INFRARED_APP_EXTENSION, &I_ir_10px);
-    browser_options.base_path = INFRARED_APP_FOLDER;
+    // Files opened from the Bruce folder browse relative to it.
+    const char* bruce_dir = BRUCE_IR_FOLDER;
+    const bool in_bruce_dir =
+        strncmp(furi_string_get_cstr(infrared->file_path), bruce_dir, strlen(bruce_dir)) == 0;
+    browser_options.base_path = in_bruce_dir ? BRUCE_IR_FOLDER : INFRARED_APP_FOLDER;
 
     const bool file_selected = dialog_file_browser_show(
         infrared->dialogs, infrared->file_path, infrared->file_path, &browser_options);

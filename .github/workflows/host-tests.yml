@@ -33,6 +33,15 @@ jobs:
             -o /tmp/wire_tools_core_test
           /tmp/wire_tools_core_test
 
+      - name: Bruce file format compatibility
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined \
+            -Ilib/subghz \
+            tests/host/bruce_sub_compat_test.c lib/subghz/bruce_sub_compat.c \
+            -o /tmp/bruce_sub_compat_test
+          /tmp/bruce_sub_compat_test
+          python3 -m unittest tests/test_bruce_formats.py
+
       - name: Momentum settings core
         run: |
           cc -std=c11 -Wall -Ilib -Ilib/momentum \

@@ -1,3 +1,4 @@
+#include <string.h>
 #include "subghz_i.h"
 
 #include "assets_icons.h"
@@ -63,6 +64,8 @@ bool subghz_key_load(SubGhz* subghz, const char* file_path, bool show_dialog) {
     furi_assert(file_path);
 
     Storage* storage = furi_record_open(RECORD_STORAGE);
+    /* Files saved by Bruce get the Flipper header on first open. */
+    subghz_bruce_fix_file(storage, file_path);
     FlipperFormat* fff_data_file = flipper_format_file_alloc(storage);
     Stream* fff_data_stream =
         flipper_format_get_raw_stream(subghz_txrx_get_fff_data(subghz->txrx));
@@ -353,7 +356,10 @@ bool subghz_load_protocol_from_file(SubGhz* subghz) {
     DialogsFileBrowserOptions browser_options;
     dialog_file_browser_set_basic_options(
         &browser_options, SUBGHZ_APP_FILENAME_EXTENSION, &I_sub1_10px);
-    browser_options.base_path = SUBGHZ_APP_FOLDER;
+    const char* bruce_dir = BRUCE_SUBGHZ_FOLDER;
+    const bool in_bruce_dir =
+        strncmp(furi_string_get_cstr(subghz->file_path), bruce_dir, strlen(bruce_dir)) == 0;
+    browser_options.base_path = in_bruce_dir ? BRUCE_SUBGHZ_FOLDER : SUBGHZ_APP_FOLDER;
 
     // Input events and views are managed by file_select
     bool res = dialog_file_browser_show(

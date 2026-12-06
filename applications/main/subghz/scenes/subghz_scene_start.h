@@ -15,4 +15,5 @@ enum SubmenuIndex {
     SubmenuIndexPlaylist,
     SubmenuIndexWmBurst,
     SubmenuIndexProtoPirate,
+    SubmenuIndexSavedBruce,
 };

@@ -21,6 +21,20 @@ combining GPL-3.0 code with AGPL-3.0 code; the combined work is under AGPL-3.0.
 Every file ported from Bruce keeps its original copyright header and gets a line naming the
 source file and commit it came from.
 
+## Derived from Bruce
+
+Source: [pr3y/Bruce](https://github.com/pr3y/Bruce), AGPL-3.0, commit
+`2b6ba4d490bfcf94ce2574c6154537dbd5838c3d`. The code below was written for Furi in C; it
+follows the behavior, file formats or sequences of the Bruce files named here and contains
+no copied source lines. Authors are taken from the Bruce file headers and commit history.
+
+| File here | Based on | Authors |
+|---|---|---|
+| `components/furi_hal/pn532_link.c` (reset, wake-up, retry order) | `src/modules/rfid/PN532.cpp` and the Adafruit_PN532 library (BSD-3-Clause) | Rennan Cockles, Dawi, Pirata, lshaf, R3Ck (Bruce); Adafruit Industries |
+| `applications_user/wire_tools/` (I2C scan, SPI probe, UART terminal, logic monitor) | `src/modules/wire/i2c_bus.cpp`, `spi_bus.cpp`, `uart_terminal.cpp`, `logic_analyzer.cpp` | pr3y, Pirata |
+| `lib/subghz/bruce_sub_compat*.c` (header and preset names of Bruce .sub files) | `src/modules/rf/save.cpp`, `rf_send.cpp`, `protocols/rf_presets.cpp` | Pirata, DevEclipse, R3Ck, Pablo Ortiz Lopez, vd, salik khan, pr3y |
+| `components/toolbox/bruce_paths.h` (SD folder names) | folder names used across `src/modules/` | pr3y and contributors |
+
 ## Libraries linked into the firmware
 
 | Library | Path | License |

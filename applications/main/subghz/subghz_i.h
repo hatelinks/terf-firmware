@@ -1,6 +1,8 @@
 #pragma once
 
 #include "helpers/subghz_types.h"
+#include <toolbox/bruce_paths.h>
+#include <lib/subghz/bruce_sub_compat.h>
 #include "helpers/subghz_gen_info.h"
 #include <lib/subghz/types.h>
 #include "subghz.h"

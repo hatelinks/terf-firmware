@@ -6,7 +6,8 @@ enum SubmenuIndex {
     SubmenuIndexSavedRemotes,
     SubmenuIndexGpioSettings,
     SubmenuIndexLearnNewRemoteRaw,
-    SubmenuIndexDebug
+    SubmenuIndexDebug,
+    SubmenuIndexBruceRemotes
 };
 
 static void infrared_scene_start_submenu_callback(void* context, uint32_t index) {
@@ -35,6 +36,12 @@ void infrared_scene_start_on_enter(void* context) {
         submenu,
         "Saved Remotes",
         SubmenuIndexSavedRemotes,
+        infrared_scene_start_submenu_callback,
+        infrared);
+    submenu_add_item(
+        submenu,
+        "Bruce Remotes",
+        SubmenuIndexBruceRemotes,
         infrared_scene_start_submenu_callback,
         infrared);
     submenu_add_item(
@@ -90,6 +97,10 @@ bool infrared_scene_start_on_event(void* context, SceneManagerEvent event) {
             scene_manager_next_scene(scene_manager, InfraredSceneLearn);
         } else if(submenu_index == SubmenuIndexSavedRemotes) {
             furi_string_set(infrared->file_path, INFRARED_APP_FOLDER);
+            scene_manager_next_scene(scene_manager, InfraredSceneRemoteList);
+        } else if(submenu_index == SubmenuIndexBruceRemotes) {
+            storage_simply_mkdir(infrared->storage, BRUCE_IR_FOLDER);
+            furi_string_set(infrared->file_path, BRUCE_IR_FOLDER);
             scene_manager_next_scene(scene_manager, InfraredSceneRemoteList);
         } else if(submenu_index == SubmenuIndexGpioSettings) {
             scene_manager_next_scene(scene_manager, InfraredSceneGpioSettings);

@@ -13,6 +13,10 @@
 #include "animation_manager.h"
 #include <momentum/momentum.h>
 
+/* The home screen shows a clock and status instead of a character, so the
+ * animation machinery (SD reads, frame decoding, timers) is switched off. */
+#define ANIMATION_MANAGER_ENABLED 0
+
 #define TAG "AnimationManager"
 
 #define HARDCODED_ANIMATION_NAME   "L1_Tv_128x47"
@@ -191,6 +195,7 @@ static void animation_manager_interact_callback(void* context) {
 
 /* reaction to animation_manager->check_blocking_callback() */
 void animation_manager_check_blocking_process(AnimationManager* animation_manager) {
+    if(!ANIMATION_MANAGER_ENABLED) return;
     furi_assert(animation_manager);
 
     if(animation_manager->state == AnimationManagerStateIdle) {
@@ -214,6 +219,7 @@ void animation_manager_check_blocking_process(AnimationManager* animation_manage
 
 /* reaction to animation_manager->new_idle_callback() */
 void animation_manager_new_idle_process(AnimationManager* animation_manager) {
+    if(!ANIMATION_MANAGER_ENABLED) return;
     furi_assert(animation_manager);
 
     if(animation_manager->state == AnimationManagerStateIdle) {
@@ -223,6 +229,7 @@ void animation_manager_new_idle_process(AnimationManager* animation_manager) {
 
 /* reaction to animation_manager->interact_callback() */
 bool animation_manager_interact_process(AnimationManager* animation_manager) {
+    if(!ANIMATION_MANAGER_ENABLED) return false;
     furi_assert(animation_manager);
     bool consumed = true;
 
@@ -352,6 +359,11 @@ AnimationManager* animation_manager_alloc(void) {
     bubble_animation_view_set_interact_callback(
         animation_manager->animation_view, animation_manager_interact_callback, animation_manager);
 
+    /* With animations off nothing is subscribed and nothing is loaded from
+     * the SD card: the views stay allocated only because other code holds
+     * pointers to them. */
+    if(!ANIMATION_MANAGER_ENABLED) return animation_manager;
+
     Storage* storage = furi_record_open(RECORD_STORAGE);
     animation_manager->pubsub_subscription_storage = furi_pubsub_subscribe(
         storage_get_pubsub(storage), animation_manager_storage_callback, animation_manager);
@@ -373,15 +385,17 @@ AnimationManager* animation_manager_alloc(void) {
 void animation_manager_free(AnimationManager* animation_manager) {
     furi_assert(animation_manager);
 
-    Dolphin* dolphin = furi_record_open(RECORD_DOLPHIN);
-    furi_pubsub_unsubscribe(
-        dolphin_get_pubsub(dolphin), animation_manager->pubsub_subscription_dolphin);
-    furi_record_close(RECORD_DOLPHIN);
+    if(ANIMATION_MANAGER_ENABLED) {
+        Dolphin* dolphin = furi_record_open(RECORD_DOLPHIN);
+        furi_pubsub_unsubscribe(
+            dolphin_get_pubsub(dolphin), animation_manager->pubsub_subscription_dolphin);
+        furi_record_close(RECORD_DOLPHIN);
 
-    Storage* storage = furi_record_open(RECORD_STORAGE);
-    furi_pubsub_unsubscribe(
-        storage_get_pubsub(storage), animation_manager->pubsub_subscription_storage);
-    furi_record_close(RECORD_STORAGE);
+        Storage* storage = furi_record_open(RECORD_STORAGE);
+        furi_pubsub_unsubscribe(
+            storage_get_pubsub(storage), animation_manager->pubsub_subscription_storage);
+        furi_record_close(RECORD_STORAGE);
+    }
 
     furi_string_free(animation_manager->freezed_animation_name);
     View* animation_view = bubble_animation_get_view(animation_manager->animation_view);
@@ -580,11 +594,13 @@ static StorageAnimation*
 }
 
 bool animation_manager_is_animation_loaded(AnimationManager* animation_manager) {
+    if(!ANIMATION_MANAGER_ENABLED) return false;
     furi_assert(animation_manager);
     return animation_manager->current_animation;
 }
 
 void animation_manager_unload_and_stall_animation(AnimationManager* animation_manager) {
+    if(!ANIMATION_MANAGER_ENABLED) return;
     furi_assert(animation_manager);
     furi_assert(animation_manager->current_animation);
     furi_assert(!furi_string_size(animation_manager->freezed_animation_name));
@@ -628,6 +644,7 @@ void animation_manager_unload_and_stall_animation(AnimationManager* animation_ma
 }
 
 void animation_manager_load_and_continue_animation(AnimationManager* animation_manager) {
+    if(!ANIMATION_MANAGER_ENABLED) return;
     furi_assert(animation_manager);
     furi_assert(!animation_manager->current_animation);
     furi_assert(furi_string_size(animation_manager->freezed_animation_name));

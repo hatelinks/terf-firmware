@@ -3,6 +3,12 @@
 #include <applications.h>
 #include <assets_icons.h>
 #include <loader/loader.h>
+#include <locale/locale.h>
+#include <momentum/settings.h>
+#include <power/power_service/power.h>
+#include <storage/storage.h>
+#include <wlan_hal.h>
+#include <stdio.h>
 
 #include "../desktop_i.h"
 #include "../views/desktop_events.h"
@@ -87,6 +93,49 @@ static void desktop_scene_main_start_favorite(Desktop* desktop, FavoriteApp* app
     }
 }
 
+/* Battery, SD and radio state come from other services, so they are sampled
+ * less often than the clock. */
+#define DESKTOP_MAIN_SLOW_STATUS_TICKS 4
+
+static void desktop_scene_main_refresh_status(Desktop* desktop, bool slow) {
+    static DesktopMainStatus status;
+    static const char* const weekdays[] = {"Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"};
+
+    DateTime datetime;
+    furi_hal_rtc_get_datetime(&datetime);
+
+    uint8_t hour = datetime.hour;
+    if(locale_get_time_format() == LocaleTimeFormat12h) {
+        if(hour > 12) hour -= 12;
+        if(hour == 0) hour = momentum_settings.midnight_format_00 ? 0 : 12;
+    }
+    status.hour = hour;
+    status.minute = datetime.minute;
+
+    FuriString* date = furi_string_alloc();
+    locale_format_date(date, &datetime, locale_get_date_format(), ".");
+    const uint8_t weekday = (datetime.weekday >= 1 && datetime.weekday <= 7) ? datetime.weekday : 1;
+    snprintf(
+        status.date, sizeof(status.date), "%s %s", weekdays[weekday - 1], furi_string_get_cstr(date));
+    furi_string_free(date);
+
+    if(slow) {
+        Power* power = furi_record_open(RECORD_POWER);
+        PowerInfo info;
+        power_get_info(power, &info);
+        furi_record_close(RECORD_POWER);
+        status.battery = info.charge;
+        status.charging = info.is_charging;
+
+        status.sd_ok = storage_sd_status(desktop->storage) == FSE_OK;
+        status.wifi_on = !wlan_hal_is_held_after_update() &&
+                         (wlan_hal_is_user_enabled() || wlan_hal_is_boot_time_sync_active());
+        status.bt_on = furi_hal_bt_is_active();
+    }
+
+    desktop_main_set_status(desktop->main_view, &status);
+}
+
 void desktop_scene_main_callback(DesktopEvent event, void* context) {
     Desktop* desktop = (Desktop*)context;
     if(desktop->in_transition) return;
@@ -107,6 +156,8 @@ void desktop_scene_main_on_enter(void* context) {
 
     desktop_main_set_callback(main_view, desktop_scene_main_callback, desktop);
 
+    scene_manager_set_scene_state(desktop->scene_manager, DesktopSceneMain, 0);
+    desktop_scene_main_refresh_status(desktop, true);
     view_dispatcher_switch_to_view(desktop->view_dispatcher, DesktopViewIdMain);
 }
 
@@ -114,7 +165,16 @@ bool desktop_scene_main_on_event(void* context, SceneManagerEvent event) {
     Desktop* desktop = (Desktop*)context;
     bool consumed = false;
 
-    if(event.type == SceneManagerEventTypeCustom) {
+    if(event.type == SceneManagerEventTypeTick) {
+        const uint32_t tick =
+            scene_manager_get_scene_state(desktop->scene_manager, DesktopSceneMain) + 1;
+        scene_manager_set_scene_state(desktop->scene_manager, DesktopSceneMain, tick);
+        /* Nothing to refresh while an application covers the home screen. */
+        if(!desktop->app_running) {
+            desktop_scene_main_refresh_status(
+                desktop, (tick % DESKTOP_MAIN_SLOW_STATUS_TICKS) == 0);
+        }
+    } else if(event.type == SceneManagerEventTypeCustom) {
         switch(event.event) {
         case DesktopMainEventOpenMenu: {
             Loader* loader = furi_record_open(RECORD_LOADER);

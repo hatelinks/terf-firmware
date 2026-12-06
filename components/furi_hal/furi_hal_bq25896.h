@@ -29,6 +29,9 @@ int32_t furi_hal_bq25896_get_temperature_mc(void); /* milli-celsius */
 uint16_t furi_hal_bq25896_get_vreg_voltage_mv(void);
 void furi_hal_bq25896_set_vreg_voltage_mv(uint16_t vreg_mv);
 
+/** Read consecutive registers starting at reg. Returns false on I2C error. */
+bool furi_hal_bq25896_read_regs(uint8_t reg, uint8_t* out, uint8_t count);
+
 void furi_hal_bq25896_enable_otg(void);
 void furi_hal_bq25896_disable_otg(void);
 bool furi_hal_bq25896_is_otg_enabled(void);

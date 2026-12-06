@@ -44,6 +44,7 @@ const MomentumSettingsEntry momentum_settings_entries[] = {
     ENTRY_BOOL(lockscreen_transparent, false),
     ENTRY_BOOL(lockscreen_skip_animation, false),
     ENTRY_BOOL(scroll_marquee, false),
+    ENTRY_BOOL(scroll_accel, true),
     ENTRY_BOOL(midnight_format_00, true),
     ENTRY_BOOL(popup_overlay, true),
     ENTRY_BOOL(status_icons, true),

@@ -7,6 +7,7 @@
  */
 
 #include "input.h"
+#include "input_gestures.h"
 #include "target_input.h"
 
 #include <furi.h>
@@ -50,6 +51,16 @@ const char* input_get_type_name(InputType type) {
     }
 }
 
+/* Targets with edge interrupts override this to sleep until an edge or the
+ * timeout, whichever comes first. */
+__attribute__((weak)) void target_input_wait(uint32_t poll_ms) {
+    furi_delay_ms(poll_ms);
+}
+
+__attribute__((weak)) void input_gestures_set_scroll_accel(bool enabled) {
+    UNUSED(enabled);
+}
+
 int32_t input_srv(void* p) {
     UNUSED(p);
 
@@ -63,7 +74,7 @@ int32_t input_srv(void* p) {
     uint32_t sequence_counter = 0;
 
     while(true) {
-        furi_delay_ms(INPUT_POLL_MS);
+        target_input_wait(INPUT_POLL_MS);
         target_input_poll(event_pubsub, &sequence_counter);
     }
 

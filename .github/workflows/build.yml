@@ -76,6 +76,7 @@ jobs:
           cp "$BUILD_DIR/partition_table/partition-table.bin" "$OUT/partition_table/"
           cp "$BUILD_DIR/flash_args" "$OUT/flash_args.txt"
           cp size-report.md "$OUT/"
+          cp sdcard.zip "$OUT/terf-sdcard-${ver}.zip"
           # One image from 0x0 for the web flasher and for a single esptool write.
           python -m esptool --chip esp32s3 merge_bin \
             -o "$OUT/terf-firmware-${ver}-merged.bin" \
@@ -125,6 +126,7 @@ jobs:
           files: |
             terf-firmware-${{ github.ref_name }}.zip
             dist/*-merged.bin
+            dist/terf-sdcard-*.zip
             dist/furi_esp32.bin
             dist/furi_esp32.elf
             dist/SHA256SUMS

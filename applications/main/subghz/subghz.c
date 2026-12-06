@@ -251,13 +251,6 @@ SubGhz* subghz_alloc(bool alloc_for_tx_only) {
         subghz_read_raw_get_view(subghz->subghz_read_raw));
 
     if(!alloc_for_tx_only) {
-        // Jammer
-        subghz->subghz_jammer = subghz_jammer_alloc();
-        view_dispatcher_add_view(
-            subghz->view_dispatcher,
-            SubGhzViewIdJammer,
-            subghz_jammer_get_view(subghz->subghz_jammer));
-
         // Playlist
         subghz->subghz_playlist = subghz_playlist_alloc();
         view_dispatcher_add_view(
@@ -409,10 +402,6 @@ void subghz_free(SubGhz* subghz, bool alloc_for_tx_only) {
             subbrute_device_free(subghz->subbrute_device);
             subbrute_settings_free(subghz->subbrute_settings);
         }
-
-        // Jammer
-        view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdJammer);
-        subghz_jammer_free(subghz->subghz_jammer);
 
         // Playlist
         view_dispatcher_remove_view(subghz->view_dispatcher, SubGhzViewIdPlaylist);

@@ -9,7 +9,6 @@ enum SubmenuIndex {
     SubmenuIndexSpectrogram,
     SubmenuIndexSpectrum,
     SubmenuIndexReadRAW,
-    SubmenuIndexJammer,
     SubmenuIndexBruteforce,
     SubmenuIndexExtSettings,
     SubmenuIndexRadioSetting,

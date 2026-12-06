@@ -79,7 +79,6 @@ typedef enum {
     SubGhzViewIdSpectrogram,
     SubGhzViewIdSpectrum,
     SubGhzViewIdReadRAW,
-    SubGhzViewIdJammer,
     SubGhzViewIdPlaylist,
     SubGhzViewIdBfMain,
     SubGhzViewIdBfAttack,

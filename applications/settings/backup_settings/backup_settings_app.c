@@ -48,7 +48,6 @@
 static const char* const backup_files[] = {
     ".momentum_settings.txt",
     ".mainmenu_apps.txt",
-    ".nrf24jam.cfg",
 };
 #define BACKUP_FILE_COUNT (sizeof(backup_files) / sizeof(backup_files[0]))
 

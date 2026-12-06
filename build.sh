@@ -9,35 +9,17 @@ EXPORT_SCRIPT="${ESP_IDF_EXPORT_SCRIPT:-${HOME}/esp/esp-idf/export.sh}"
 PORT="${ESPPORT:-}"
 RUN_MONITOR=0
 BUILD_ONLY=0
-SELECTED_BOARD=""
+SELECTED_BOARD="t_embed"
 
-# Hardware Definitions
-declare -A TARGETS=(
-    ["esp32s3"]="esp32s3"
-    ["waveshare_c6"]="esp32c6"
-    ["waveshare_c6_1.9"]="esp32c6"
-    ["waveshare_c6_1.47"]="esp32c6"
-    ["t_embed"]="esp32s3"
-)
-declare -A NAMES=(
-    ["esp32s3"]="esp32s3_generic"
-    ["waveshare_c6"]="waveshare_c6_1.9"
-    ["waveshare_c6_1.9"]="waveshare_c6_1.9"
-    ["waveshare_c6_1.47"]="waveshare_c6_1.47"
-    ["t_embed"]="lilygo_t_embed_cc1101"
-)
-declare -A DIRS=(
-    ["esp32s3"]="build_s3"
-    ["waveshare_c6"]="build_waveshare_c6"
-    ["waveshare_c6_1.9"]="build_waveshare_c6"
-    ["waveshare_c6_1.47"]="build_waveshare_c6_1.47"
-    ["t_embed"]="build_t_embed"
-)
+# Only supported board: LilyGo T-Embed CC1101 (Plus), ESP32-S3.
+declare -A TARGETS=(["t_embed"]="esp32s3")
+declare -A NAMES=(["t_embed"]="lilygo_t_embed_cc1101")
+declare -A DIRS=(["t_embed"]="build_t_embed")
 
 usage() {
     cat <<EOF
-Usage: $(basename "$0") --board <name> [options]
-Boards: esp32s3, waveshare_c6, waveshare_c6_1.9, waveshare_c6_1.47, t_embed
+Usage: $(basename "$0") [--board t_embed] [options]
+Boards: t_embed (default)
 Options: -p|--port, -m|--monitor, --build-only
 EOF
 }
@@ -80,7 +62,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 if [[ -z "${SELECTED_BOARD}" || -z "${NAMES[$SELECTED_BOARD]+x}" ]]; then
-    echo "Error: Valid --board required (esp32s3, waveshare_c6, t_embed)." >&2
+    echo "Error: unknown board, only t_embed is supported." >&2
     exit 1
 fi
 

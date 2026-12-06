@@ -10,7 +10,6 @@
 #include "views/subghz_spectrogram.h"
 #include "views/subghz_spectrum.h"
 #include "views/subghz_read_raw.h"
-#include "views/subghz_jammer.h"
 #include "views/subghz_playlist.h"
 #include "views/subbrute_main_view.h"
 #include "views/subbrute_attack_view.h"
@@ -86,7 +85,6 @@ struct SubGhz {
     SubGhzSpectrogram* subghz_spectrogram;
     SubGhzSpectrum* subghz_spectrum;
     SubGhzReadRAW* subghz_read_raw;
-    SubGhzJammer* subghz_jammer;
     SubGhzPlaylist* subghz_playlist;
     SubGhzViewTpmsInfo* subghz_tpms_info;
     // TPMS edit-scene state (which field is being edited and the result buffers

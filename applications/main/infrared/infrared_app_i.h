@@ -92,17 +92,6 @@ typedef struct {
     int32_t prev_button_index; /**< Previous button index (move source). */
     uint32_t last_transmit_time; /**< Lat time a signal was transmitted. */
     FuriHalInfraredTxPin tx_pin;
-
-    // Native IR jammer configuration/state. Settings are byte-sized so the
-    // GUI and InfraredWorker threads can exchange them atomically.
-    volatile bool jammer_active;
-    volatile uint8_t jammer_frequency_index;
-    volatile uint8_t jammer_mode;
-    volatile uint8_t jammer_intensity;
-    volatile uint8_t jammer_timeout_index;
-    uint32_t jammer_started_at;
-    uint32_t jammer_packet_count;
-    uint32_t jammer_rng;
 } InfraredAppState;
 
 /**

@@ -2,7 +2,7 @@
  * Mesh-Service: WiFi + ESP-NOW gekapselt für die Mesh-Funktionalität (Phase 1).
  *
  * Threading: ESP-NOW / esp_wifi-APIs brauchen einen echten FreeRTOS-Task (kein
- * FuriThread — siehe nrf24_wifi_scan.c und CLAUDE.md feedback_furi_thread_lwip).
+ * FuriThread).
  * Der Service startet daher intern einen xTaskCreate-Worker, der WiFi/ESP-NOW
  * initialisiert und auf einer Command-Queue blockiert. Die public Sende-APIs
  * sind reine Producer (kein eigener WiFi-Call) und damit aus jedem Kontext

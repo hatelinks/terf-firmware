@@ -59,20 +59,17 @@ void storage_settings_scene_formatting_on_enter(void* context) {
         notification_message(notification, &sequence_success);
         furi_record_close(RECORD_NOTIFICATION);
 
-        /* Karte ist frisch formatiert und leer -> anbieten, Firmware-/SD-Files
-         * ueber die WiFi-App nachzuladen. Yes -> Update-Flow, No -> zurueck. */
+        /* The card is empty now; SD content is copied from a computer. */
         dialog_ex_set_icon(dialog_ex, 0, 0, NULL);
-        dialog_ex_set_header(
-            dialog_ex, "Load SD-Card files?", 64, 8, AlignCenter, AlignTop);
+        dialog_ex_set_header(dialog_ex, "SD Card Formatted", 64, 8, AlignCenter, AlignTop);
         dialog_ex_set_text(
             dialog_ex,
-            "Fetch firmware and\napp files now?",
+            "Copy SD files from\na computer",
             64,
             30,
             AlignCenter,
             AlignTop);
-        dialog_ex_set_left_button_text(dialog_ex, "No");
-        dialog_ex_set_right_button_text(dialog_ex, "Yes");
+        dialog_ex_set_left_button_text(dialog_ex, "Finish");
     }
 }
 
@@ -92,20 +89,6 @@ bool storage_settings_scene_formatting_on_event(void* context, SceneManagerEvent
                     app->scene_manager, StorageSettingsStart);
             }
             break;
-        case DialogExResultRight: {
-            /* "Yes": in den kombinierten Firmware-/SD-Update-Flow der WiFi-App
-             * springen (Launch-Arg "update"), gleiches Muster wie der
-             * "Update Firmware"-Menuepunkt im Settings-Menue. Deferred-Launch:
-             * erst enqueuen, dann diese App beenden -> der Loader startet danach
-             * "wlan". */
-            Loader* loader = furi_record_open(RECORD_LOADER);
-            loader_start_detached_with_gui_error(loader, "wlan", "update");
-            furi_record_close(RECORD_LOADER);
-            scene_manager_stop(app->scene_manager);
-            view_dispatcher_stop(app->view_dispatcher);
-            consumed = true;
-            break;
-        }
         }
     } else if(event.type == SceneManagerEventTypeBack) {
         consumed = true;

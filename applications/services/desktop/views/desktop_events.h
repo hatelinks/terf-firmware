@@ -46,7 +46,6 @@ typedef enum {
     DesktopLockMenuEventRadioModeToggle,
     DesktopLockMenuEventMeshClients,
     DesktopLockMenuEventWakeToggle,
-    DesktopLockMenuEventDualBoot,
     DesktopLockMenuEventDarkModeToggle,
     DesktopLockMenuEventStealthToggle,
     DesktopLockMenuEventLock,

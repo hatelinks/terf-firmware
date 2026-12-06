@@ -18,9 +18,6 @@
 
 #include "sdkconfig.h"
 
-#include <esp_ota_ops.h>
-#include <launcher_bridge.h>
-#include <esp_partition.h>
 #include <esp_system.h>
 
 /* qFlipper / USB-Storage need USB-OTG (ESP32-S3 / S2 only). */
@@ -113,22 +110,6 @@ static bool desktop_lock_menu_switch_to_bt(Desktop* desktop) {
     return false;
 }
 
-/* The second firmware's slot. NULL on a single-app build, which is what hides
- * the menu row. Never the running partition: this port lives in factory. */
-static const esp_partition_t* desktop_lock_menu_dualboot_partition(void) {
-#ifdef CONFIG_MOMENTUM_MULTIBOOT
-    /* An empty pool is usable: opening the tile still shows the recovery
-     * warning and the manager can install the first firmware. */
-    return esp_partition_find_first(ESP_PARTITION_TYPE_DATA, 0x40, "partpending");
-#else
-    const esp_partition_t* ota_0 = esp_partition_find_first(
-        ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_0, NULL);
-
-    if(ota_0 && ota_0 == esp_ota_get_running_partition()) return NULL;
-    return ota_0;
-#endif
-}
-
 static bool desktop_lock_menu_wifi_enabled(void) {
     Wifi* wifi = furi_record_open(RECORD_WIFI);
     bool enabled = wifi_is_enabled(wifi);
@@ -147,8 +128,7 @@ void desktop_scene_lock_menu_refresh(Desktop* desktop) {
         desktop_lock_menu_bt_active(),
         desktop_lock_menu_wifi_active(),
         s_wake_mode,
-        momentum_settings.dark_mode,
-        launcher_bridge_is_hosted() || desktop_lock_menu_dualboot_partition() != NULL);
+        momentum_settings.dark_mode);
 }
 
 void desktop_scene_lock_menu_on_enter(void* context) {
@@ -255,27 +235,6 @@ bool desktop_scene_lock_menu_on_event(void* context, SceneManagerEvent event) {
                               &sequence_display_backlight_enforce_auto);
             desktop_set_wake_icon_state(desktop, s_wake_mode);
             desktop_scene_lock_menu_refresh(desktop);
-            consumed = true;
-            break;
-
-        case DesktopLockMenuEventDualBoot:
-            if(launcher_bridge_is_hosted()) {
-                loader_start_detached_with_gui_error(desktop->loader, "Return to Launcher", NULL);
-                consumed = true;
-                break;
-            }
-            /* The two-tab tile opens the manager. Booting directly here made
-             * an empty/corrupt slot look like a dead button and skipped the
-             * Recovery 2.0 compatibility checks. */
-            if(desktop_lock_menu_dualboot_partition()) {
-                /* The tile is the quick launcher: one discovered firmware
-                 * boots directly; multiple choices become named buttons.
-                 * Apps > Dual Boot opens the full install/delete manager. */
-                loader_start_detached_with_gui_error(desktop->loader, "dualboot", "quick");
-            } else {
-                desktop_lock_menu_show_message(
-                    desktop->lock_menu, "Dual Boot unavailable", "No secondary slot");
-            }
             consumed = true;
             break;
 

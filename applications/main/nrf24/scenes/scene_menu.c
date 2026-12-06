@@ -2,7 +2,6 @@
 
 enum SubmenuIndex {
     SubmenuIndexSpectrum,
-    SubmenuIndexJammer,
     SubmenuIndexMouseJacker,
 };
 
@@ -21,8 +20,6 @@ void nrf24_app_scene_menu_on_enter(void* context) {
         nrf24_scene_menu_submenu_callback,
         app);
     submenu_add_item(
-        app->submenu, "Jammer", SubmenuIndexJammer, nrf24_scene_menu_submenu_callback, app);
-    submenu_add_item(
         app->submenu,
         "MouseJacker",
         SubmenuIndexMouseJacker,
@@ -40,10 +37,6 @@ bool nrf24_app_scene_menu_on_event(void* context, SceneManagerEvent event) {
         switch(event.event) {
         case SubmenuIndexSpectrum:
             scene_manager_next_scene(app->scene_manager, Nrf24AppSceneSpectrum);
-            consumed = true;
-            break;
-        case SubmenuIndexJammer:
-            scene_manager_next_scene(app->scene_manager, Nrf24AppSceneJam);
             consumed = true;
             break;
         case SubmenuIndexMouseJacker:

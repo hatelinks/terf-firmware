@@ -1,5 +1,3 @@
-import os
-
 MANIFEST_ROOTS = [
     "components",
     "applications",
@@ -55,8 +53,6 @@ APPS = [
     "wlan",
     "wifi",
     "wlan_prepare",
-    "ota_updater",
-    "streaming",
     "nrf24",
     "ble_spam",
     "ble_detector",
@@ -98,83 +94,35 @@ APPS = [
     # js_serial, js_gpio, js_i2c, js_spi excluded - need HAL porting
 ]
 
-# Boards without NFC / IR hardware – exclude the corresponding apps
-_board = os.environ.get("FLIPPER_BOARD", "")
-_boards_without_nfc = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
-_boards_without_ir = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
-
-# Public release builds leave Dual Boot out of the image entirely. Hiding it in
-# settings is right for a personal build, but a released firmware should not
-# carry an app that reboots the board into other firmware at all -- and the
-# release partition table has no ota_0 for it to target anyway.
-_release_build = os.environ.get("MOMENTUM_RELEASE_BUILD", "") not in ("", "0")
-
-if _board == "lilygo_t_embed_cc1101":
-    APPS.append("momentum_app")
+# Only board: LilyGo T-Embed CC1101 (Plus). Removed on purpose: jammers
+# (illegal to own in Switzerland), Dual Boot, OTA, Wardriving, SMB, Streaming
+# and every other board.
+APPS += [
+    "momentum_app",
     # Wheel/back-key gestures: actions (home, lock, screenshot, power off)
     # and the on-screen hints. The driver side lives in target_input.c.
-    APPS.append("input_gestures")
+    "input_gestures",
     # Diagnostic: shows which GPIO or charger register reacts to a key press.
-    APPS.append("button_probe")
-    # Standalone configurable macro controller. The T-Embed can expose it as
-    # either BLE HID or native USB HID; smaller C6 boards lack USB-OTG.
-    APPS.append("macro_pad")
-    # Passive WiFi/BLE/Sub-GHz scanner. It needs the T-Embed's PSRAM and
-    # onboard CC1101, so do not expose it on the smaller C6 targets.
-    APPS.append("wardriving")
-    # U2F speaks FIDO over USB HID, which needs the USB-OTG controller. Only the
-    # ESP32-S3 boards have one; the C6 boards have USB-Serial-JTAG only.
-    APPS.append("u2f")
-    # PMKID capture + probe-request flood menu app, built on the same WiFi HAL
-    # as wlan_app/wardriving.
-    APPS.append("marauder")
-    if not _release_build:
-        # Dual Boot validates the dynamic multiboot layout at runtime.
-        APPS.append("dualboot")
-
-# Wolf3D shares Doom's requirements (PSRAM, ST7789 320xN, I2S speaker).
-# Doom läuft ebenfalls nur auf T-Embed (PSRAM + 16 MB Flash) — wird aber als
-# externer FAP gebaut (steht nicht in APPS), Block bleibt unten zur Klarheit.
-_boards_without_wolf3d = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
-
-if _board in _boards_without_nfc:
-    APPS = [a for a in APPS if a != "nfc"]
-
-# waveshare_c6_1.9: external CC1101 module wired up (pins in board_waveshare_c6_1.9.h,
-# BOARD_HAS_SUBGHZ=1) → SubGHz built in. 1.47 has no module → stays excluded.
-_boards_without_subghz = {"waveshare_c6_1.47"}
-
-# NRF24 plugs into the LORA slot (T-Embed CC1101). Boards without the slot
-# don't have the required pin defines.
-_boards_without_nrf24 = {"waveshare_c6", "waveshare_c6_1.9", "waveshare_c6_1.47"}
-
-if _board in _boards_without_ir:
-    APPS = [a for a in APPS if a not in ("infrared", "js_infrared")]
-
-if _board in _boards_without_subghz:
-    APPS = [a for a in APPS if a not in ("subghz", "cli_subghz", "subghz_load_dangerous_settings", "js_subghz")]
-
-if _board in _boards_without_nrf24:
-    APPS = [a for a in APPS if a != "nrf24"]
+    "button_probe",
+    # Configurable macro controller (BLE HID or native USB HID).
+    "macro_pad",
+    # FIDO U2F over USB HID (USB-OTG on the ESP32-S3).
+    "u2f",
+    # PMKID capture + probe-request menu app on the WiFi HAL.
+    "marauder",
+]
 
 # NOTE: cli_vcp and dolphin look like easy RAM wins (~4KB stack each) but both
 # are hard-wired into the desktop service: desktop.c calls cli_vcp_enable/disable
 # directly (USB-Storage/qFlipper toggles) and lists "dolphin" in its `requires`
 # while opening RECORD_DOLPHIN. Dropping either breaks the link / hangs the UI,
-# so they stay. The real RAM wins are BLE-off (~68KB) + smaller WiFi buffers.
+# so they stay.
 
-# qFlipper and USB-Storage are no longer standalone apps — they live in the
-# desktop lock menu (applications/services/desktop). The menu gates them itself:
-# qFlipper / USB-Storage behind a compile-time USB-OTG check (ESP32-S3/S2 only).
-# So there is nothing to exclude here per board anymore.
-# Note: nothing installs the TinyUSB composite at boot — doing so would switch
-# the internal USB PHY to OTG and kill the USB-Serial-JTAG bridge that esptool
-# uses, breaking the next `./buildAndFlash_T-Embed.sh` cycle. The composite is
-# installed lazily, only when the user enables qFlipper / opens USB-Storage.
-
-if _board in _boards_without_wolf3d:
-    APPS = [a for a in APPS if a != "wolf3d"]
-# (wolf3d und doom stehen nicht in APPS — externer FAP-Pfad. Block bleibt für Klarheit.)
+# qFlipper and USB-Storage live in the desktop lock menu
+# (applications/services/desktop), not as standalone apps. Nothing installs the
+# TinyUSB composite at boot: that would switch the internal USB PHY to OTG and
+# kill the USB-Serial-JTAG bridge esptool uses. The composite is installed
+# lazily, only when the user enables qFlipper / opens USB-Storage.
 
 EXTRA_EXT_APPS = []
 TARGET_HW = 32

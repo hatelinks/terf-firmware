@@ -9,7 +9,6 @@
 #include <furi_hal_rtc.h>
 #include <wifi/wlan_hal.h>
 #include <stdio.h>
-#include <launcher_bridge.h>
 
 #include "../desktop_i.h"
 #include "../helpers/qflipper_bridge.h"
@@ -31,7 +30,6 @@ typedef enum {
     CcWebFs,
     CcMesh,
     CcBattery,
-    CcDualBoot,
     CcBrightness,
     CcVolume,
     CcIdCount,
@@ -44,7 +42,7 @@ typedef enum {
     MomentumCcWake,
     MomentumCcSettings,
     MomentumCcQFlipper,
-    MomentumCcDualBoot,
+    MomentumCcLock,
     MomentumCcBluetooth,
     MomentumCcMomentum,
     MomentumCcBrightness,
@@ -81,8 +79,6 @@ static const CcInfo cc_info[CcIdCount] = {
     [CcWebFs] = {CcKindAction, "Files", &I_CC_Wifi_16x16, DesktopLockMenuEventWebFs},
     [CcBattery] =
         {CcKindAction, "Battery", &I_Battery_16x16, DesktopLockMenuEventOpenPower},
-    [CcDualBoot] =
-        {CcKindAction, "Boot", &I_CC_DualBoot_16x16, DesktopLockMenuEventDualBoot},
     [CcBrightness] = {CcKindSlider, "Bright", &I_CC_Brightness_16x16, 0},
     [CcVolume] = {CcKindSlider, "Volume", &I_CC_Volume_16x16, 0},
 };
@@ -115,7 +111,7 @@ static bool s_has_message = false;
 /* Used while formatting the OFW list's live Brightness/Volume labels. */
 static float cc_slider_value(CcId id);
 
-static void cc_build_items(bool usb_available, bool dualboot_available) {
+static void cc_build_items(bool usb_available) {
     s_count = 0;
     if(usb_available) {
         s_items[s_count++] = CcPcLink;
@@ -126,7 +122,6 @@ static void cc_build_items(bool usb_available, bool dualboot_available) {
     s_items[s_count++] = CcWebFs;
     s_items[s_count++] = CcMesh;
     s_items[s_count++] = CcWake;
-    if(dualboot_available) s_items[s_count++] = CcDualBoot;
 }
 
 static void cc_scroll_to(DesktopLockMenuViewModel* model) {
@@ -179,9 +174,6 @@ static void cc_ofw_label(
         break;
     case CcBattery:
         snprintf(text, text_size, "Battery: %u%%", (unsigned)furi_hal_power_get_pct());
-        break;
-    case CcDualBoot:
-        strlcpy(text, launcher_bridge_is_hosted() ? "Launcher" : "Dual Boot", text_size);
         break;
     case CcBrightness:
         snprintf(
@@ -320,10 +312,9 @@ void desktop_lock_menu_set_states(
     bool bt_on,
     bool wifi_on,
     bool wake_on,
-    bool dark_on,
-    bool dualboot_available) {
+    bool dark_on) {
     if(!lock_menu) return;
-    cc_build_items(usb_available, dualboot_available);
+    cc_build_items(usb_available);
     with_view_model(
         lock_menu->view,
         DesktopLockMenuViewModel * model,
@@ -419,9 +410,8 @@ static void cc_draw_momentum(Canvas* canvas, const DesktopLockMenuViewModel* m) 
             icon = m->usb_storage_mode ? &I_CC_UsbStorage_16x16 : &I_CC_Qflipper_16x16;
             enabled = !m->usb_storage_mode && m->qflipper_on;
             break;
-        case MomentumCcDualBoot:
-            /* Two overlapping tabs: protected Flipper + replaceable slot. */
-            icon = &I_CC_DualBoot_16x16;
+        case MomentumCcLock:
+            icon = &I_CC_Lock_16x16;
             break;
         case MomentumCcBluetooth:
             /* Short OK toggles the visible radio; long OK switches between
@@ -531,8 +521,8 @@ static DesktopEvent cc_momentum_event(MomentumCcId id) {
         return DesktopLockMenuEventOpenSettings;
     case MomentumCcQFlipper:
         return DesktopLockMenuEventPcLinkToggle;
-    case MomentumCcDualBoot:
-        return DesktopLockMenuEventDualBoot;
+    case MomentumCcLock:
+        return DesktopLockMenuEventLock;
     case MomentumCcBluetooth:
         return DesktopLockMenuEventBluetoothToggle;
     case MomentumCcMomentum:
@@ -727,7 +717,7 @@ DesktopLockMenuView* desktop_lock_menu_alloc(void) {
     view_set_input_callback(lock_menu->view, desktop_lock_menu_input_callback);
 
     /* Default list until the scene fills in real states on enter. */
-    cc_build_items(false, false);
+    cc_build_items(false);
     with_view_model(
         lock_menu->view,
         DesktopLockMenuViewModel * model,

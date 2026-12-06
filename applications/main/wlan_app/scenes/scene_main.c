@@ -21,7 +21,6 @@ enum MainIndex {
     MainIndexConnectionDetails = 16,
     MainIndexWebFs = 17,
     MainIndexProbeSniff = 18,
-    MainIndexUpdateSourceSettings = 19,
     MainIndexProbeFlood = 20,
     MainIndexChannelSurvey = 21,
     MainIndexSaveChannelSurvey = 22,
@@ -223,9 +222,8 @@ void wlan_app_scene_main_on_enter(void* context) {
 
     // Channel-Aktionen sind immer sichtbar; Verbindungs-Aktionen sind state-abhängig.
     app->channel_mode_active = false;
-    // Hub-Scene: ein evtl. abgebrochener Update-SD-Flow wird hier zurückgesetzt.
+    // Hub scene: reset an aborted Web-FS connect flow.
     app->webfs_flow = false;
-    app->fw_update_flow = false;
 
     if(!app->connected && !app->target_selected) {
         submenu_add_item_centered(
@@ -282,9 +280,6 @@ void wlan_app_scene_main_on_enter(void* context) {
         wlan_app_scene_main_submenu_cb, app);
     submenu_add_item(
         app->submenu, "Web-Filesystem", MainIndexWebFs,
-        wlan_app_scene_main_submenu_cb, app);
-    submenu_add_item(
-        app->submenu, "Update Source", MainIndexUpdateSourceSettings,
         wlan_app_scene_main_submenu_cb, app);
     submenu_add_item(
         app->submenu,
@@ -473,10 +468,6 @@ bool wlan_app_scene_main_on_event(void* context, SceneManagerEvent event) {
             break;
         case MainIndexChannelEvilPortal:
             scene_manager_next_scene(app->scene_manager, WlanAppSceneEvilPortalMenu);
-            consumed = true;
-            break;
-        case MainIndexUpdateSourceSettings:
-            scene_manager_next_scene(app->scene_manager, WlanAppSceneUpdateSourceSettings);
             consumed = true;
             break;
         case MainIndexWebFs:

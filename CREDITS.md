@@ -153,7 +153,6 @@ mic_level · mic_logger · mic_sonar · mic_waterfall · tone_gen · ultrasonic 
 | dice | [@Ka3u6y6a](https://github.com/Ka3u6y6a) | [flipper-zero-dice](https://github.com/Ka3u6y6a/flipper-zero-dice) | see upstream |
 | snake20 | [@Willzvul](https://github.com/Willzvul) | [Snake_2.0](https://github.com/Willzvul/Snake_2.0) | see upstream |
 | mifare_fuzzer | [@spheeere98](https://github.com/spheeere98), @Sil333033 | [mifare_fuzzer](https://github.com/spheeere98/mifare_fuzzer) | see upstream |
-| nRF24_jammer | W0rthlessS0ul | [FZ_nRF24_jammer](https://github.com/W0rthlessS0ul/FZ_nRF24_jammer) | see upstream |
 | nfc_rfid_detector | SkorP | — | see upstream |
 | reverse_shell, rfid2_reader | cardputer | — | see upstream |
 | roulette | Superagent | — | see upstream |

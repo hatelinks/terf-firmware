@@ -1,0 +1,21 @@
+# Flash layout for the LilyGo T-Embed CC1101 (Plus), 16 MB flash.
+#
+# One firmware owns the whole chip: no Dual Boot, no OTA, so there is no
+# otadata and no second app slot. Updates are flashed over USB.
+#
+#   0x000000  bootloader        (32 KB, written by esptool)
+#   0x008000  partition table   (4 KB)
+#   nvs       settings, BT bonds, WiFi config
+#   phy_init  RF calibration data
+#   factory   the firmware, 8 MB (current build is about 3.7 MB)
+#   coredump  crash dump in ELF format, read with `idf.py coredump-info`
+#   storage   internal data partition (LittleFS/SPIFFS), about 7.8 MB
+#
+# App partitions must be 64 KB aligned. The table ends exactly at 16 MB.
+#
+# Name,     Type, SubType,  Offset,    Size,
+nvs,        data, nvs,      0x9000,    0x6000,
+phy_init,   data, phy,      0xf000,    0x1000,
+factory,    app,  factory,  0x10000,   0x800000,
+coredump,   data, coredump, 0x810000,  0x20000,
+storage,    data, spiffs,   0x830000,  0x7D0000,

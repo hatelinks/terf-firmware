@@ -96,19 +96,14 @@ typedef enum {
  * both index into. */
 typedef enum {
     /* These are POSITIONS in the Mainmenu page's variable_item_list, so the
-     * order here must match the order the rows are added in, exactly. When
-     * "Hide Dual Boot" was added it was inserted into the list between Add and
-     * Move but appended to the END of this enum, which shifted every row from
-     * index 4 on: the enter callback tested Remove(5) against the Move row --
-     * which has values, so OK entered edit mode and the callback never ran --
-     * and refresh() applied the "need two items" lock to Hide Dual Boot. Net
-     * effect: items could not be removed. Keep this list and the
-     * variable_item_list_add() sequence in step. */
+     * order here must match the order the rows are added in, exactly. A row
+     * missing here shifts Move/Remove and breaks item removal. Keep this list
+     * and the variable_item_list_add() sequence in step. */
     MomentumMainmenuRowMenuStyle,
     MomentumMainmenuRowReset,
     MomentumMainmenuRowItem,
     MomentumMainmenuRowAdd,
-    MomentumMainmenuRowHideDualBoot,
+    MomentumMainmenuRowHideBruceJs,
     MomentumMainmenuRowMove,
     MomentumMainmenuRowRemove,
 } MomentumMainmenuRow;
@@ -658,16 +653,6 @@ static void momentum_settings_cycle_anims_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, momentum_cycle_anim_text[index]);
     app->settings.cycle_anims = momentum_cycle_anim_values[index];
-    app->dirty = true;
-}
-
-static void momentum_settings_hide_dualboot_changed(VariableItem* item) {
-    MomentumSettingsApp* app = variable_item_get_context(item);
-    const uint8_t index = variable_item_get_current_value_index(item);
-    variable_item_set_current_value_text(item, momentum_unlock_anim_text[index]);
-    /* Stored inverted from the label: the row reads "Dual Boot: Show/Hide",
-     * the setting is hide_dualboot. */
-    app->settings.hide_dualboot = (index != 0);
     app->dirty = true;
 }
 
@@ -1471,19 +1456,6 @@ static void momentum_settings_show_page(
             app);
 
         variable_item_list_add(app->variable_item_list, "Add Item", 1, NULL, app);
-
-        /* Placed on the Mainmenu page because that is what it changes: the
-         * Dual Boot entry reboots into another firmware, which is not
-         * something to leave one OK press away on a shared device. */
-        item = variable_item_list_add(
-            app->variable_item_list,
-            "Hide Dual Boot",
-            COUNT_OF(momentum_unlock_anim_text),
-            momentum_settings_hide_dualboot_changed,
-            app);
-        value_index = app->settings.hide_dualboot ? 1U : 0U;
-        variable_item_set_current_value_index(item, value_index);
-        variable_item_set_current_value_text(item, momentum_unlock_anim_text[value_index]);
 
         /* Bruce JS defaults to hidden (see hide_bruce_js's own comment in
          * settings_core.h) -- this is the one OK press that reveals it. */

@@ -144,7 +144,7 @@ static void infrared_find_vacant_remote_name(FuriString* name, const char* path)
 }
 
 static InfraredApp* infrared_alloc(void) {
-    /* InfraredAppState grew new jammer/transmit fields. Zero the whole owner so
+    /* InfraredAppState grew new transmit fields. Zero the whole owner so
      * an unopened scene can never leave is_transmitting or a callback pointer
      * as heap garbage and trip the worker's state checks. */
     InfraredApp* infrared = calloc(1, sizeof(InfraredApp));

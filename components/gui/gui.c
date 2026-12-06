@@ -1,4 +1,5 @@
 #include "gui_i.h"
+#include <string.h>
 #include <assets_icons.h>
 #include <momentum/settings.h>
 
@@ -264,6 +265,20 @@ static bool gui_redraw_desktop(Gui* gui) {
     return false;
 }
 
+static void gui_redraw_overlay(Gui* gui) {
+    size_t size = canvas_get_buffer_size(gui->canvas);
+    if(!gui->snapshot) {
+        gui->snapshot = malloc(size);
+        gui->snapshot_size = size;
+    }
+    memcpy(gui->snapshot, canvas_get_buffer(gui->canvas), gui->snapshot_size);
+
+    if(!gui->overlay_callback) return;
+    canvas_set_orientation(gui->canvas, CanvasOrientationHorizontal);
+    canvas_frame_set(gui->canvas, 0, 0, GUI_DISPLAY_WIDTH, GUI_DISPLAY_HEIGHT);
+    gui->overlay_callback(gui->canvas, gui->overlay_context);
+}
+
 static void gui_redraw(Gui* gui) {
     furi_assert(gui);
     gui_lock(gui);
@@ -290,6 +305,7 @@ static void gui_redraw(Gui* gui) {
             }
         }
 
+        gui_redraw_overlay(gui);
         canvas_commit(gui->canvas);
     } while(false);
 
@@ -518,6 +534,33 @@ size_t gui_get_framebuffer_size(const Gui* gui) {
     furi_check(gui);
 
     return canvas_get_buffer_size(gui->canvas);
+}
+
+void gui_set_overlay_callback(Gui* gui, GuiOverlayDrawCallback callback, void* context) {
+    furi_check(gui);
+    gui_lock(gui);
+    gui->overlay_callback = callback;
+    gui->overlay_context = context;
+    gui_unlock(gui);
+    gui_update(gui);
+}
+
+void gui_request_redraw(Gui* gui) {
+    furi_check(gui);
+    gui_update(gui);
+}
+
+bool gui_get_frame_snapshot(Gui* gui, uint8_t* buffer, size_t size) {
+    furi_check(gui);
+    furi_check(buffer);
+    bool copied = false;
+    gui_lock(gui);
+    if(gui->snapshot && size >= gui->snapshot_size) {
+        memcpy(buffer, gui->snapshot, gui->snapshot_size);
+        copied = true;
+    }
+    gui_unlock(gui);
+    return copied;
 }
 
 void gui_set_lockdown(Gui* gui, bool lockdown) {

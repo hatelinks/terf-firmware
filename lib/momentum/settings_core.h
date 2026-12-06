@@ -71,6 +71,8 @@ typedef struct {
     bool lockscreen_transparent;
     bool lockscreen_skip_animation;
     bool scroll_marquee;
+    /* Wheel scroll acceleration: fast turns move several items per detent. */
+    bool scroll_accel;
     bool midnight_format_00;
     bool popup_overlay;
     bool status_icons;
@@ -114,7 +116,7 @@ typedef struct {
 /* Tripwire: adding a field to MomentumSettings without adding its table row
  * would leave it unsaved and invisible to change detection. Bump this only
  * together with the corresponding momentum_settings_entries row. */
-#define MOMENTUM_SETTINGS_ENTRY_COUNT 31
+#define MOMENTUM_SETTINGS_ENTRY_COUNT 32
 
 extern const MomentumSettingsEntry momentum_settings_entries[];
 extern const size_t momentum_settings_entry_count;

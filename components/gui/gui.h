@@ -37,6 +37,10 @@ typedef void (*GuiCanvasCommitCallback)(
 
 typedef struct Gui Gui;
 
+/** System overlay draw callback, called from the GUI thread with the canvas
+ * framed to the whole screen, after all layers are drawn. */
+typedef void (*GuiOverlayDrawCallback)(Canvas* canvas, void* context);
+
 /** Add view_port to view_port tree
  *
  * @remark     thread safe
@@ -108,6 +112,36 @@ void gui_remove_framebuffer_callback(Gui* gui, GuiCanvasCommitCallback callback,
  * @return     size_t    size of frame buffer in bytes
  */
 size_t gui_get_framebuffer_size(const Gui* gui);
+
+/** Set the system overlay
+ *
+ * The overlay is drawn on top of every layer, lockdown included, and is not
+ * part of the frame returned by gui_get_frame_snapshot. Only one overlay is
+ * supported; pass NULL to remove it.
+ *
+ * @param      gui       Gui instance
+ * @param      callback  GuiOverlayDrawCallback or NULL
+ * @param      context   callback context
+ */
+void gui_set_overlay_callback(Gui* gui, GuiOverlayDrawCallback callback, void* context);
+
+/** Request a redraw, e.g. after the overlay state changed
+ *
+ * @param      gui       Gui instance
+ */
+void gui_request_redraw(Gui* gui);
+
+/** Copy the last drawn frame, without the overlay
+ *
+ * The buffer uses the canvas page layout: 128x64, one byte per 8 vertical
+ * pixels, LSB on top, pages of 128 bytes.
+ *
+ * @param      gui       Gui instance
+ * @param      buffer    destination
+ * @param      size      destination size, at least gui_get_framebuffer_size
+ * @return     true if a frame was copied
+ */
+bool gui_get_frame_snapshot(Gui* gui, uint8_t* buffer, size_t size);
 
 /** Set lockdown mode
  *

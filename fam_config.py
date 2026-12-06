@@ -111,6 +111,11 @@ _release_build = os.environ.get("MOMENTUM_RELEASE_BUILD", "") not in ("", "0")
 
 if _board == "lilygo_t_embed_cc1101":
     APPS.append("momentum_app")
+    # Wheel/back-key gestures: actions (home, lock, screenshot, power off)
+    # and the on-screen hints. The driver side lives in target_input.c.
+    APPS.append("input_gestures")
+    # Diagnostic: shows which GPIO or charger register reacts to a key press.
+    APPS.append("button_probe")
     # Standalone configurable macro controller. The T-Embed can expose it as
     # either BLE HID or native USB HID; smaller C6 boards lack USB-OTG.
     APPS.append("macro_pad")

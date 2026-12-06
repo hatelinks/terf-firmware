@@ -66,6 +66,13 @@ static bool bq25896_write_reg(uint8_t reg, uint8_t val) {
     return err == ESP_OK;
 }
 
+bool furi_hal_bq25896_read_regs(uint8_t reg, uint8_t* out, uint8_t count) {
+    for(uint8_t i = 0; i < count; i++) {
+        if(!bq25896_read_reg((uint8_t)(reg + i), &out[i])) return false;
+    }
+    return true;
+}
+
 bool furi_hal_bq25896_init(void) {
     /* I2C bus assumed already initialized by BQ27220 */
 

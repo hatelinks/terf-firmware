@@ -26,6 +26,7 @@ static void test_defaults_and_sanitizing(void) {
     assert(!settings.lockscreen_transparent);
     assert(!settings.lockscreen_skip_animation);
     assert(!settings.scroll_marquee);
+    assert(settings.scroll_accel);
     assert(settings.midnight_format_00);
     assert(settings.popup_overlay);
     assert(settings.status_icons);

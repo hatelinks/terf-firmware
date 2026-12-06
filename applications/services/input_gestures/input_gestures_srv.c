@@ -4,7 +4,7 @@
  *
  *   Home ........ sends Back until no app, menu or app browser is open
  *   Lock/Unlock . the driver already blocks input; this only shows a notice
- *   Screenshot .. last frame (without the hint) -> /ext/screenshots/*.bmp
+ *   Screenshot .. last frame (without the hint) -> BMP files in /ext/screenshots
  *   Power off ... power service shutdown
  *
  * Hints are drawn by a GUI overlay as a banner at the bottom of the screen.

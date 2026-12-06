@@ -1,0 +1,20 @@
+# clangd config for the ESP-IDF build (Xtensa GCC flags are unknown to clang).
+# compile_commands.json is produced by tools/codenav/gen_compile_commands.sh
+# or tools/codenav/fetch_compile_commands.sh (see docs/code-navigation.md).
+CompileFlags:
+  CompilationDatabase: build_t_embed
+  Remove:
+    - -m*
+    - -f*
+    - -W*
+    - -std=gnu++2b
+  Add:
+    - -Wno-unknown-warning-option
+    - -Wno-unknown-attributes
+Index:
+  Background: Build
+Diagnostics:
+  UnusedIncludes: None
+  Suppress:
+    - pp_file_not_found
+    - drv_unknown_argument

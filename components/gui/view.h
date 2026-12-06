@@ -184,6 +184,16 @@ void view_set_context(View* view, void* context);
  */
 void view_set_orientation(View* view, ViewOrientation orientation);
 
+/** Draw this View on the native 320x170 color canvas
+ *
+ * The draw callback then gets a canvas for which canvas_is_native() is true.
+ * Views are 128x64 mono by default.
+ *
+ * @param      view    View instance
+ * @param      native  true for the native canvas
+ */
+void view_set_native(View* view, bool native);
+
 /** Set View Input Mode (for encoder remapping)
  *
  * @param      view        View instance

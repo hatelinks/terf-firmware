@@ -390,6 +390,7 @@ void view_dispatcher_set_current_view(ViewDispatcher* view_dispatcher, View* vie
             // we just rotated input keys, now it's time to sacrifice some input
             view_dispatcher->ongoing_input = 0;
         }
+        view_port_set_native(view_dispatcher->view_port, view->native);
         view_enter(view_dispatcher->current_view);
         view_port_enabled_set(view_dispatcher->view_port, true);
         view_port_update(view_dispatcher->view_port);

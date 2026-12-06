@@ -38,6 +38,14 @@ void furi_hal_init_early(void) {
     ESP_LOGI(TAG, "NRF24_CE GPIO%d set LOW (standby)", BOARD_PIN_NRF24_CE);
 #endif
 
+    /* NVS is required by WiFi and BLE, and the display reads its bus speed
+     * from it, so it comes first. */
+    esp_err_t nvs_err = nvs_flash_init();
+    if(nvs_err == ESP_ERR_NVS_NO_FREE_PAGES || nvs_err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+        nvs_flash_erase();
+        nvs_flash_init();
+    }
+
     /* Bring up the backlight and panel before the slower radio, USB, and
      * storage HAL work so the screen is visible during the rest of boot. */
     furi_hal_light_init();
@@ -50,13 +58,6 @@ void furi_hal_deinit_early(void) {
 }
 
 void furi_hal_init(void) {
-    /* NVS is required by WiFi and BLE — init once at boot */
-    esp_err_t nvs_err = nvs_flash_init();
-    if(nvs_err == ESP_ERR_NVS_NO_FREE_PAGES || nvs_err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
-        nvs_flash_erase();
-        nvs_flash_init();
-    }
-
     furi_hal_rtc_init();
     furi_hal_version_init();
     furi_hal_info_init();

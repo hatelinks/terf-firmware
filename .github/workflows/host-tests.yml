@@ -42,6 +42,9 @@ jobs:
           /tmp/bruce_sub_compat_test
           python3 -m unittest tests/test_bruce_formats.py
 
+      - name: Display pipeline
+        run: sh tests/host/run_display_pipeline_test.sh
+
       - name: Momentum settings core
         run: |
           cc -std=c11 -Wall -Ilib -Ilib/momentum \

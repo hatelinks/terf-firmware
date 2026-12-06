@@ -72,6 +72,8 @@ struct Gui {
     // Copy of the last frame without the overlay (screenshots)
     uint8_t* snapshot;
     size_t snapshot_size;
+    // The last frame was drawn on the native color canvas
+    bool native_frame;
 };
 
 /** Find enabled ViewPort in ViewPortArray

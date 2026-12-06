@@ -97,6 +97,17 @@ void view_port_input_callback_set(
  */
 void view_port_update(ViewPort* view_port);
 
+/** Draw this ViewPort on the native 320x170 color canvas
+ *
+ * A native ViewPort owns the whole panel: no status bar is drawn over it,
+ * whatever layer it is on. ViewPorts are 128x64 mono by default.
+ *
+ * @param      view_port  ViewPort instance
+ * @param      native     true for the native canvas
+ */
+void view_port_set_native(ViewPort* view_port, bool native);
+bool view_port_is_native(const ViewPort* view_port);
+
 /** Set ViewPort orientation.
  *
  * @param      view_port    ViewPort instance

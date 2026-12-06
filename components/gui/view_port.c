@@ -250,6 +250,20 @@ void view_port_input(ViewPort* view_port, InputEvent* event) {
     }
 }
 
+void view_port_set_native(ViewPort* view_port, bool native) {
+    furi_check(view_port);
+    furi_check(furi_mutex_acquire(view_port->mutex, FuriWaitForever) == FuriStatusOk);
+    const bool changed = view_port->native != native;
+    view_port->native = native;
+    furi_check(furi_mutex_release(view_port->mutex) == FuriStatusOk);
+    if(changed) view_port_update(view_port);
+}
+
+bool view_port_is_native(const ViewPort* view_port) {
+    furi_check(view_port);
+    return view_port->native;
+}
+
 void view_port_set_orientation(ViewPort* view_port, ViewPortOrientation orientation) {
     furi_check(view_port);
     furi_check(furi_mutex_acquire(view_port->mutex, FuriWaitForever) == FuriStatusOk);

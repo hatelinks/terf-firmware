@@ -2,15 +2,23 @@
  * @file furi_hal_display.c
  * Display HAL — board-driven configuration via boards/board.h
  *
- * Flipper GUI: 128x64 mono → aspect-fit scaled and centered on display
+ * Two kinds of frames reach the panel:
+ *  - compatibility frames: 128x64 mono, aspect-fit scaled and centered;
+ *  - native frames: 320x170 RGB565 drawn by the color canvas.
+ *
+ * Both go through one flush task. A commit hands the frame over and returns,
+ * so the GUI thread renders the next frame while this one is on the wire.
+ * Only the changed area is sent.
  */
 
 #include "furi_hal_display.h"
+#include "furi_hal_display_mono.h"
 #include "furi_hal_light.h"
 #include "furi_hal_resources.h"
 #include "furi_hal_spi_bus.h"
 #include "boards/board.h"
 
+#include <stdatomic.h>
 #include <string.h>
 #include <esp_log.h>
 #include <esp_heap_caps.h>
@@ -20,7 +28,10 @@
 #include <esp_lcd_panel_io.h>
 #include <esp_lcd_panel_vendor.h>
 #include <esp_lcd_panel_ops.h>
+#include <freertos/FreeRTOS.h>
+#include <freertos/task.h>
 #include <freertos/semphr.h>
+#include <nvs.h>
 #include <perf_probe.h>
 
 static const char* TAG = "FuriHalDisplay";
@@ -30,8 +41,8 @@ static const char* TAG = "FuriHalDisplay";
 #define LCD_V_RES BOARD_LCD_V_RES
 
 /* Flipper framebuffer dimensions */
-#define FB_WIDTH  128
-#define FB_HEIGHT 64
+#define FB_WIDTH  DISPLAY_MONO_WIDTH
+#define FB_HEIGHT DISPLAY_MONO_HEIGHT
 
 /* Always-on left/right inset (in physical LCD pixels) kept as plain background
  * color so the UI never sits flush against the screen's left/right edges. A
@@ -90,61 +101,110 @@ static bool grad_horizontal = false;
 #define LCD_CMD_BITS   BOARD_LCD_CMD_BITS
 #define LCD_PARAM_BITS BOARD_LCD_PARAM_BITS
 
-/* Stripe-based rendering: render & DMA-send N lines at a time.
- * Reduces DMA buffer from full-frame (~100KB) to a small stripe (~5KB). */
-#define STRIPE_HEIGHT 8
+/* The fast bus speed is an overclock for the ST7789, so it is opt-in: the
+ * user enables it from the quick settings and it is stored in NVS. */
+#define LCD_SPI_FREQ_FAST (80 * 1000 * 1000)
+#define LCD_NVS_NAMESPACE "furi_display"
+#define LCD_NVS_KEY_FAST  "spi_fast"
 
+/* Frames are sent as stripes through two small internal DMA buffers. While
+ * one stripe is on the wire the next one is prepared in the other buffer, so
+ * the bus never idles and the frame buffers themselves can live in PSRAM. */
+#define STRIPE_PIXELS (LCD_H_RES * 16)
+#define STRIPE_BYTES  (STRIPE_PIXELS * sizeof(uint16_t))
+
+#define FLUSH_TASK_STACK    4096
+#define FLUSH_TASK_PRIORITY 17
+
+typedef enum {
+    DisplayFrameNone,
+    DisplayFrameMono,
+    DisplayFrameNative,
+} DisplayFrameType;
+
+typedef struct {
+    DisplayFrameType type;
+    uint8_t mono[DISPLAY_MONO_SIZE];
+    const uint16_t* native;
+    bool native_full;
+    FuriHalDisplaySpan spans[LCD_V_RES];
+} DisplayJob;
+
+typedef void (*DisplayFillCallback)(
+    uint16_t* dst,
+    size_t x,
+    size_t y,
+    size_t width,
+    size_t rows,
+    const void* context);
+
+static esp_lcd_panel_io_handle_t io_handle = NULL;
 static esp_lcd_panel_handle_t panel_handle = NULL;
-static uint16_t* rgb565_buf = NULL; // STRIPE_HEIGHT lines only
-static SemaphoreHandle_t lcd_flush_done = NULL;
+static uint32_t spi_freq_hz = LCD_SPI_FREQ;
+
+static uint16_t* stripe_buf[2] = {NULL, NULL};
+static uint8_t stripe_next = 0;
+
 static uint8_t x_scale_lut[SCALED_WIDTH];
 static uint8_t y_scale_lut[SCALED_HEIGHT];
 
-static bool furi_hal_display_flush_done_callback(
-    esp_lcd_panel_io_handle_t panel_io,
-    esp_lcd_panel_io_event_data_t* edata,
-    void* user_ctx) {
-    UNUSED(panel_io);
-    UNUSED(edata);
-    UNUSED(user_ctx);
+/* Free while no frame is being flushed. A commit takes it, the flush task
+ * returns it, so a new frame can be handed over only after the previous one
+ * is completely on the panel. */
+static SemaphoreHandle_t frame_slot = NULL;
+static TaskHandle_t flush_task = NULL;
+static DisplayJob job;
 
-    BaseType_t yield = pdFALSE;
-    if(lcd_flush_done) {
-        xSemaphoreGiveFromISR(lcd_flush_done, &yield);
-    }
+/* What the panel shows now: frame type and, for mono frames, the content. */
+static DisplayFrameType shown_type = DisplayFrameNone;
+static uint8_t mono_shown[DISPLAY_MONO_SIZE];
+static atomic_bool full_dirty = true;
 
-    return yield == pdTRUE;
+/* Native frame buffers, allocated on first use. The canvas draws into one
+ * while the other is being sent. */
+static uint16_t* native_buf[2] = {NULL, NULL};
+static uint8_t native_draw = 0;
+
+/* Wait until every queued color transfer of the panel has finished. */
+static void display_wait_transfers(void) {
+    if(io_handle) esp_lcd_panel_io_tx_param(io_handle, -1, NULL, 0);
 }
 
-static void furi_hal_display_prepare_flush(void) {
-    if(!lcd_flush_done) return;
+/* Send a rectangle as stripes. The callback fills each stripe; it runs while
+ * the previous stripe is still being transferred by DMA.
+ *
+ * The buffer handed to the callback is always free: the draw call issued
+ * after its last use waits for older transfers before sending its commands. */
+static bool display_send_rect(
+    size_t x,
+    size_t y,
+    size_t width,
+    size_t height,
+    DisplayFillCallback fill,
+    const void* context) {
+    if(!width || !height) return true;
 
-    xSemaphoreTake(lcd_flush_done, 0);
-}
+    size_t rows_max = STRIPE_PIXELS / width;
+    for(size_t row = 0; row < height; row += rows_max) {
+        size_t rows = height - row;
+        if(rows > rows_max) rows = rows_max;
 
-static void furi_hal_display_wait_flush(void) {
-    if(!lcd_flush_done) return;
+        uint16_t* buf = stripe_buf[stripe_next];
+        stripe_next ^= 1;
+        fill(buf, x, y + row, width, rows, context);
 
-    if(xSemaphoreTake(lcd_flush_done, pdMS_TO_TICKS(250)) != pdTRUE) {
-        ESP_LOGW(TAG, "Timed out waiting for LCD flush");
+        /* The bus lock is taken per stripe so SD and radio traffic can slip
+         * in between stripes instead of waiting for a whole frame. */
+        furi_hal_spi_bus_lock();
+        esp_err_t err = esp_lcd_panel_draw_bitmap(
+            panel_handle, x, y + row, x + width, y + row + rows, buf);
+        furi_hal_spi_bus_unlock();
+
+        if(err != ESP_OK) {
+            ESP_LOGW(TAG, "LCD transfer failed: %s", esp_err_to_name(err));
+            return false;
+        }
     }
-}
-
-static bool furi_hal_display_send_bitmap(
-    int x_start, int y_start, int x_end, int y_end, const void* pixels) {
-    furi_hal_display_prepare_flush();
-    esp_err_t err = esp_lcd_panel_draw_bitmap(
-        panel_handle, x_start, y_start, x_end, y_end, pixels);
-    if(err != ESP_OK) {
-        /* A failed command queues no colour transfer, hence no completion
-         * callback. Skip this frame and let the next redraw retry. */
-        ESP_LOGW(
-            TAG, "LCD transfer failed: %s; DMA free=%u largest=%u",
-            esp_err_to_name(err), (unsigned)heap_caps_get_free_size(MALLOC_CAP_DMA),
-            (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA));
-        return false;
-    }
-    furi_hal_display_wait_flush();
     return true;
 }
 
@@ -156,18 +216,6 @@ static void furi_hal_display_init_scale_lut(void) {
     for(size_t y = 0; y < SCALED_HEIGHT; y++) {
         y_scale_lut[y] = (y * FB_HEIGHT) / SCALED_HEIGHT;
     }
-}
-
-static void display_fill_color(uint16_t color) {
-    uint16_t* line = heap_caps_malloc(LCD_H_RES * sizeof(uint16_t), MALLOC_CAP_DMA);
-    if(!line) return;
-    for(int i = 0; i < LCD_H_RES; i++) line[i] = color;
-    furi_hal_spi_bus_lock();
-    for(int y = 0; y < LCD_V_RES; y++) {
-        if(!furi_hal_display_send_bitmap(0, y, LCD_H_RES, y + 1, line)) break;
-    }
-    furi_hal_spi_bus_unlock();
-    free(line);
 }
 
 /* RGB888 -> RGB565 with the ESP32-S3 SPI byte swap. Mirrors
@@ -196,6 +244,7 @@ static inline uint16_t display_col_color(size_t panel_x, size_t phase) {
 void furi_hal_display_set_bg_gradient(
     const uint32_t* stops_rgb888, uint8_t count, uint8_t mode, bool horizontal) {
     /* Fewer than two stops is not a gradient -- fall back to the flat color. */
+    atomic_store(&full_dirty, true);
     if(!stops_rgb888 || count < 2) {
         grad_enabled = false;
         return;
@@ -263,77 +312,212 @@ void furi_hal_display_set_bg_gradient(
     grad_enabled = true;
 }
 
-/* Paint a rectangle with the background: one gradient row per line when the
- * gradient is on, otherwise a flat fill. Chunks vertically at STRIPE_HEIGHT to stay
- * within the buffer capacity. Caller must hold the SPI bus lock. */
-static void display_paint_bg_rect(size_t x, size_t y, size_t w, size_t h) {
-    if(w == 0 || h == 0 || w > LCD_H_RES) return;
-
-    for(size_t y_off = 0; y_off < h; y_off += STRIPE_HEIGHT) {
-        size_t chunk_h = h - y_off;
-        if(chunk_h > STRIPE_HEIGHT) chunk_h = STRIPE_HEIGHT;
-
-        for(size_t row = 0; row < chunk_h; row++) {
-            uint16_t* dst = &rgb565_buf[row * w];
-            const size_t panel_y = y + y_off + row;
-            if(grad_enabled && grad_horizontal) {
-                /* Ramp varies across the row; dither phase comes from y. */
-                for(size_t i = 0; i < w; i++) {
-                    dst[i] = display_col_color(x + i, panel_y);
-                }
-            } else if(grad_enabled) {
-                for(size_t i = 0; i < w; i++) {
-                    dst[i] = display_row_color(panel_y, x + i);
-                }
-            } else {
-                for(size_t i = 0; i < w; i++) dst[i] = fg_color;
-            }
+/* Stripe fill: background only (the margins around the scaled mono area). */
+static void display_fill_bg(
+    uint16_t* dst,
+    size_t x,
+    size_t y,
+    size_t width,
+    size_t rows,
+    const void* context) {
+    UNUSED(context);
+    for(size_t row = 0; row < rows; row++) {
+        const size_t panel_y = y + row;
+        if(grad_enabled && grad_horizontal) {
+            /* Ramp varies across the row; dither phase comes from y. */
+            for(size_t i = 0; i < width; i++) dst[i] = display_col_color(x + i, panel_y);
+        } else if(grad_enabled) {
+            for(size_t i = 0; i < width; i++) dst[i] = display_row_color(panel_y, x + i);
+        } else {
+            for(size_t i = 0; i < width; i++) dst[i] = fg_color;
         }
-
-        if(!furi_hal_display_send_bitmap(
-               x, y + y_off, x + w, y + y_off + chunk_h, rgb565_buf)) break;
+        dst += width;
     }
 }
 
-void furi_hal_display_init(void) {
-    ESP_LOGI(TAG, "Initializing display for %s", BOARD_NAME);
-    furi_hal_spi_bus_init();
-    if(!lcd_flush_done) {
-        lcd_flush_done = xSemaphoreCreateBinary();
-        ESP_ERROR_CHECK(lcd_flush_done ? ESP_OK : ESP_ERR_NO_MEM);
+/* Stripe fill: scaled mono frame. Coordinates are panel pixels inside the
+ * scaled area. */
+static void display_fill_mono(
+    uint16_t* dst,
+    size_t x,
+    size_t y,
+    size_t width,
+    size_t rows,
+    const void* context) {
+    const uint8_t* mono = context;
+    const size_t sx0 = x - MARGIN_X;
+
+    for(size_t row = 0; row < rows; row++) {
+        const size_t panel_y = y + row;
+        const size_t sy = panel_y - MARGIN_Y;
+        const uint8_t mono_y = y_scale_lut[sy];
+
+        if(grad_enabled) {
+            const uint8_t* page = mono + (size_t)(mono_y >> 3) * DISPLAY_MONO_WIDTH;
+            const uint8_t mask = 1U << (mono_y & 0x07);
+            if(grad_horizontal) {
+                for(size_t i = 0; i < width; i++) {
+                    const bool set = (page[x_scale_lut[sx0 + i]] & mask) != 0;
+                    dst[i] = set ? bg_color : grad_lut[x + i][panel_y & (GRAD_DITHER - 1)];
+                }
+            } else {
+                /* Row is fixed, so the dither phase is the x coordinate. */
+                const uint16_t* ramp = grad_lut[panel_y];
+                for(size_t i = 0; i < width; i++) {
+                    const bool set = (page[x_scale_lut[sx0 + i]] & mask) != 0;
+                    dst[i] = set ? bg_color : ramp[(sx0 + i) & (GRAD_DITHER - 1)];
+                }
+            }
+        } else if(row > 0 && y_scale_lut[sy - 1] == mono_y) {
+            /* Upscaling repeats source rows: copy instead of expanding again. */
+            memcpy(dst, dst - width, width * sizeof(uint16_t));
+        } else {
+            display_mono_expand_row(
+                mono, mono_y, x_scale_lut, sx0, width, bg_color, fg_color, dst);
+        }
+        dst += width;
+    }
+}
+
+/* Stripe fill: rows of a native frame buffer. */
+static void display_fill_native(
+    uint16_t* dst,
+    size_t x,
+    size_t y,
+    size_t width,
+    size_t rows,
+    const void* context) {
+    const uint16_t* src = (const uint16_t*)context + y * LCD_H_RES + x;
+    if(width == LCD_H_RES) {
+        memcpy(dst, src, rows * LCD_H_RES * sizeof(uint16_t));
+        return;
+    }
+    for(size_t row = 0; row < rows; row++) {
+        memcpy(dst, src, width * sizeof(uint16_t));
+        dst += width;
+        src += LCD_H_RES;
+    }
+}
+
+static void display_flush_mono(bool full) {
+    DisplayRect changed = {0, 0, DISPLAY_MONO_WIDTH, DISPLAY_MONO_HEIGHT};
+
+    if(full) {
+        /* Top/bottom strips span the full width; left/right strips only the
+         * height of the scaled image so the corners are not painted twice. */
+        if(MARGIN_Y > 0) {
+            display_send_rect(0, 0, LCD_H_RES, MARGIN_Y, display_fill_bg, NULL);
+            display_send_rect(
+                0,
+                MARGIN_Y + SCALED_HEIGHT,
+                LCD_H_RES,
+                LCD_V_RES - MARGIN_Y - SCALED_HEIGHT,
+                display_fill_bg,
+                NULL);
+        }
+        if(MARGIN_X > 0) {
+            display_send_rect(0, MARGIN_Y, MARGIN_X, SCALED_HEIGHT, display_fill_bg, NULL);
+            display_send_rect(
+                MARGIN_X + SCALED_WIDTH,
+                MARGIN_Y,
+                LCD_H_RES - MARGIN_X - SCALED_WIDTH,
+                SCALED_HEIGHT,
+                display_fill_bg,
+                NULL);
+        }
+    } else if(!display_mono_diff(mono_shown, job.mono, &changed)) {
+        return;
     }
 
-    /* Initialize SPI bus */
-    spi_bus_config_t bus_cfg = {
-        .mosi_io_num = gpio_lcd_din.pin,
-        .miso_io_num = gpio_sdcard_miso.pin,
-        .sclk_io_num = gpio_lcd_clk.pin,
-        .quadwp_io_num = -1,
-        .quadhd_io_num = -1,
-        .max_transfer_sz = LCD_H_RES * STRIPE_HEIGHT * sizeof(uint16_t),
-    };
-    esp_err_t spi_err = spi_bus_initialize(LCD_SPI_HOST, &bus_cfg, SPI_DMA_CH_AUTO);
-    /* ESP_ERR_INVALID_STATE is OK — bus may already be initialized by SubGHz on shared-bus boards */
-    if(spi_err != ESP_OK && spi_err != ESP_ERR_INVALID_STATE) {
-        ESP_ERROR_CHECK(spi_err);
+    memcpy(mono_shown, job.mono, DISPLAY_MONO_SIZE);
+
+    DisplayRect area;
+    display_mono_map_rect(&changed, SCALED_WIDTH, SCALED_HEIGHT, &area);
+    display_send_rect(
+        MARGIN_X + area.x0,
+        MARGIN_Y + area.y0,
+        area.x1 - area.x0,
+        area.y1 - area.y0,
+        display_fill_mono,
+        mono_shown);
+}
+
+static void display_flush_native(bool full) {
+    if(full || job.native_full) {
+        display_send_rect(0, 0, LCD_H_RES, LCD_V_RES, display_fill_native, job.native);
+        return;
     }
 
-    /* Create panel IO (SPI) */
-    esp_lcd_panel_io_handle_t io_handle = NULL;
+    /* Merge consecutive changed rows into one rectangle each. */
+    size_t y = 0;
+    while(y < LCD_V_RES) {
+        const FuriHalDisplaySpan* span = &job.spans[y];
+        if(span->x0 >= span->x1) {
+            y++;
+            continue;
+        }
+        uint16_t x0 = span->x0;
+        uint16_t x1 = span->x1;
+        size_t y_end = y + 1;
+        while(y_end < LCD_V_RES && job.spans[y_end].x0 < job.spans[y_end].x1) {
+            if(job.spans[y_end].x0 < x0) x0 = job.spans[y_end].x0;
+            if(job.spans[y_end].x1 > x1) x1 = job.spans[y_end].x1;
+            y_end++;
+        }
+        if(x1 > LCD_H_RES) x1 = LCD_H_RES;
+        if(x0 < x1) {
+            display_send_rect(x0, y, x1 - x0, y_end - y, display_fill_native, job.native);
+        }
+        y = y_end;
+    }
+}
+
+static void display_flush_task(void* context) {
+    UNUSED(context);
+    while(true) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+        if(panel_handle && stripe_buf[0]) {
+            const bool full = atomic_exchange(&full_dirty, false) || job.type != shown_type;
+            if(job.type == DisplayFrameMono) {
+                display_flush_mono(full);
+            } else if(job.type == DisplayFrameNative) {
+                display_flush_native(full);
+            }
+            display_wait_transfers();
+            shown_type = job.type;
+        }
+
+        perf_frame_done();
+        xSemaphoreGive(frame_slot);
+    }
+}
+
+static bool display_load_fast_spi(void) {
+    nvs_handle_t nvs;
+    uint8_t fast = 0;
+    if(nvs_open(LCD_NVS_NAMESPACE, NVS_READONLY, &nvs) != ESP_OK) return false;
+    nvs_get_u8(nvs, LCD_NVS_KEY_FAST, &fast);
+    nvs_close(nvs);
+    return fast != 0;
+}
+
+static esp_err_t display_panel_create(uint32_t freq_hz) {
     esp_lcd_panel_io_spi_config_t io_config = {
         .dc_gpio_num = gpio_lcd_dc.pin,
         .cs_gpio_num = gpio_lcd_cs.pin,
-        .pclk_hz = LCD_SPI_FREQ,
+        .pclk_hz = freq_hz,
         .lcd_cmd_bits = LCD_CMD_BITS,
         .lcd_param_bits = LCD_PARAM_BITS,
         .spi_mode = 0,
         .trans_queue_depth = 1,
-        .on_color_trans_done = furi_hal_display_flush_done_callback,
-        .user_ctx = NULL,
     };
-    ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi(LCD_SPI_HOST, &io_config, &io_handle));
+    esp_err_t err = esp_lcd_new_panel_io_spi(LCD_SPI_HOST, &io_config, &io_handle);
+    if(err != ESP_OK) {
+        io_handle = NULL;
+        return err;
+    }
 
-    /* Create ST7789 panel */
     esp_lcd_panel_dev_config_t panel_config = {
         .reset_gpio_num = gpio_lcd_rst.pin,
 #if defined(BOARD_LCD_COLOR_ORDER_BGR) && BOARD_LCD_COLOR_ORDER_BGR
@@ -344,7 +528,13 @@ void furi_hal_display_init(void) {
         .bits_per_pixel = 16,
     };
     /* Use the driver's single reset sequence so boot does not spend extra time black. */
-    ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(io_handle, &panel_config, &panel_handle));
+    err = esp_lcd_new_panel_st7789(io_handle, &panel_config, &panel_handle);
+    if(err != ESP_OK) {
+        panel_handle = NULL;
+        esp_lcd_panel_io_del(io_handle);
+        io_handle = NULL;
+        return err;
+    }
     ESP_ERROR_CHECK(esp_lcd_panel_reset(panel_handle));
     ESP_ERROR_CHECK(esp_lcd_panel_init(panel_handle));
 
@@ -365,119 +555,179 @@ void furi_hal_display_init(void) {
     }
     ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(io_handle, 0x13 /* NORON */, NULL, 0));
 
-    /* Turn on display */
-    ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel_handle, true));
+    spi_freq_hz = freq_hz;
+    return ESP_OK;
+}
+
+static void display_panel_destroy(void) {
+    if(panel_handle) {
+        esp_lcd_panel_del(panel_handle);
+        panel_handle = NULL;
+    }
+    if(io_handle) {
+        esp_lcd_panel_io_del(io_handle);
+        io_handle = NULL;
+    }
+}
+
+void furi_hal_display_init(void) {
+    ESP_LOGI(TAG, "Initializing display for %s", BOARD_NAME);
+    furi_hal_spi_bus_init();
+
+    /* Initialize SPI bus */
+    spi_bus_config_t bus_cfg = {
+        .mosi_io_num = gpio_lcd_din.pin,
+        .miso_io_num = gpio_sdcard_miso.pin,
+        .sclk_io_num = gpio_lcd_clk.pin,
+        .quadwp_io_num = -1,
+        .quadhd_io_num = -1,
+        .max_transfer_sz = STRIPE_BYTES,
+    };
+    esp_err_t spi_err = spi_bus_initialize(LCD_SPI_HOST, &bus_cfg, SPI_DMA_CH_AUTO);
+    /* ESP_ERR_INVALID_STATE is OK — bus may already be initialized by SubGHz on shared-bus boards */
+    if(spi_err != ESP_OK && spi_err != ESP_ERR_INVALID_STATE) {
+        ESP_ERROR_CHECK(spi_err);
+    }
+
+    const uint32_t wanted_hz = display_load_fast_spi() ? LCD_SPI_FREQ_FAST : LCD_SPI_FREQ;
+    if(display_panel_create(wanted_hz) != ESP_OK) {
+        ESP_LOGW(TAG, "Panel init at %lu Hz failed, using default", (unsigned long)wanted_hz);
+        ESP_ERROR_CHECK(display_panel_create(LCD_SPI_FREQ));
+    }
 
     fg_color = BOARD_LCD_FG_COLOR;
     bg_color = BOARD_LCD_BG_COLOR;
 
     furi_hal_display_init_scale_lut();
 
-    /* Allocate DMA-capable RGB565 stripe buffer (STRIPE_HEIGHT lines only).
-     * Sized to the full LCD width so the same scratch buffer can paint the
-     * full-width top/bottom margin strips as well as the scaled UI stripes. */
-    size_t stripe_bytes = LCD_H_RES * STRIPE_HEIGHT * sizeof(uint16_t);
-    rgb565_buf = heap_caps_malloc(stripe_bytes, MALLOC_CAP_DMA);
-    if(!rgb565_buf) {
-        ESP_LOGE(TAG, "Failed to allocate RGB565 stripe buffer (%d bytes)",
-                 (int)stripe_bytes);
-        return;
+    for(size_t i = 0; i < 2; i++) {
+        stripe_buf[i] = heap_caps_malloc(STRIPE_BYTES, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+        if(!stripe_buf[i]) {
+            ESP_LOGE(TAG, "Failed to allocate stripe buffer (%d bytes)", (int)STRIPE_BYTES);
+            return;
+        }
     }
 
-    /* Clear entire screen to background (unset pixels = FG) */
-    display_fill_color(fg_color);
+    /* Clear the whole panel before it is switched on, so no stale memory
+     * content flashes up. */
+    display_send_rect(0, 0, LCD_H_RES, LCD_V_RES, display_fill_bg, NULL);
+    display_wait_transfers();
+    ESP_ERROR_CHECK(esp_lcd_panel_disp_on_off(panel_handle, true));
 
-    ESP_LOGI(TAG, "Display initialized (%dx%d, scaled %dx%d, stripe=%d lines, buf=%d bytes)",
-             FB_WIDTH, FB_HEIGHT, SCALED_WIDTH, SCALED_HEIGHT, STRIPE_HEIGHT, (int)stripe_bytes);
+    frame_slot = xSemaphoreCreateBinary();
+    ESP_ERROR_CHECK(frame_slot ? ESP_OK : ESP_ERR_NO_MEM);
+    xSemaphoreGive(frame_slot);
+    xTaskCreate(
+        display_flush_task, "DisplayFlush", FLUSH_TASK_STACK, NULL, FLUSH_TASK_PRIORITY,
+        &flush_task);
+    ESP_ERROR_CHECK(flush_task ? ESP_OK : ESP_ERR_NO_MEM);
+
+    ESP_LOGI(
+        TAG,
+        "Display initialized (%dx%d, compat %dx%d, %lu MHz, stripe %d bytes x2)",
+        LCD_H_RES,
+        LCD_V_RES,
+        SCALED_WIDTH,
+        SCALED_HEIGHT,
+        (unsigned long)(spi_freq_hz / 1000000),
+        (int)STRIPE_BYTES);
+}
+
+/* Take ownership of the panel: returns once no frame is being flushed. */
+static bool display_acquire(void) {
+    if(!frame_slot || !flush_task) return false;
+    xSemaphoreTake(frame_slot, portMAX_DELAY);
+    return true;
+}
+
+static void display_release(void) {
+    xSemaphoreGive(frame_slot);
 }
 
 void furi_hal_display_commit(const uint8_t* data, uint32_t size) {
-    UNUSED(size);
-    if(!panel_handle || !rgb565_buf || !data) return;
+    if(!data || size < DISPLAY_MONO_SIZE) return;
+    if(!display_acquire()) return;
 
-    /*
-     * Stripe-based rendering: render STRIPE_HEIGHT lines into the small DMA
-     * buffer, send via SPI, then render the next stripe.
-     * Saves ~95KB of internal DMA-capable SRAM.
-     *
-     * u8g2 tile buffer layout:
-     * 8 pages of 128 bytes each (128 columns × 8 pages = 1024 bytes)
-     * Byte at [page * 128 + x]: bit n = pixel at (x, page*8 + n)
-     * Bit 0 = top pixel in tile, bit 7 = bottom pixel in tile
-     */
+    /* The frame is copied, so the caller can draw the next one right away
+     * while the flush task sends this one. */
+    job.type = DisplayFrameMono;
+    memcpy(job.mono, data, DISPLAY_MONO_SIZE);
+    xTaskNotifyGive(flush_task);
+}
+
+uint16_t* furi_hal_display_native_begin(void) {
+    for(size_t i = 0; i < 2; i++) {
+        if(native_buf[i]) continue;
+        const size_t bytes = LCD_H_RES * LCD_V_RES * sizeof(uint16_t);
+        native_buf[i] = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
+        if(!native_buf[i]) native_buf[i] = heap_caps_malloc(bytes, MALLOC_CAP_DEFAULT);
+        if(!native_buf[i]) {
+            ESP_LOGE(TAG, "Failed to allocate native frame buffer");
+            return NULL;
+        }
+    }
+    return native_buf[native_draw];
+}
+
+void furi_hal_display_native_commit(const FuriHalDisplaySpan* spans) {
+    if(!native_buf[0] || !native_buf[1]) return;
+    if(!display_acquire()) return;
+
+    job.type = DisplayFrameNative;
+    job.native = native_buf[native_draw];
+    job.native_full = spans == NULL;
+    if(spans) memcpy(job.spans, spans, sizeof(job.spans));
+    /* The previous frame is fully sent at this point, so its buffer is free
+     * for the next frame. */
+    native_draw ^= 1;
+    xTaskNotifyGive(flush_task);
+}
+
+void furi_hal_display_invalidate(void) {
+    atomic_store(&full_dirty, true);
+}
+
+void furi_hal_display_wait_idle(void) {
+    if(display_acquire()) display_release();
+}
+
+uint32_t furi_hal_display_get_spi_speed(void) {
+    return spi_freq_hz;
+}
+
+bool furi_hal_display_set_fast_spi(bool fast) {
+    const uint32_t wanted_hz = fast ? LCD_SPI_FREQ_FAST : LCD_SPI_FREQ;
+    if(wanted_hz == spi_freq_hz) return true;
+    if(!display_acquire()) return false;
+
     furi_hal_spi_bus_lock();
-
-    /* Repaint the margin strips with the current fg_color every frame so the
-     * entire screen tracks UI Color changes. Without this the init-time fill
-     * persists and the margins keep showing the boot-time orange while the
-     * central framebuffer area updates.
-     *
-     * Top/bottom strips span the full width; left/right strips (the always-on
-     * DISPLAY_SIDE_MARGIN inset, plus any extra from aspect-fit centering) span
-     * only the height of the scaled image so they don't overdraw the corners. */
-    if(MARGIN_Y > 0) {
-        display_paint_bg_rect(0, 0, LCD_H_RES, MARGIN_Y);
-        display_paint_bg_rect(
-            0, MARGIN_Y + SCALED_HEIGHT,
-            LCD_H_RES, LCD_V_RES - MARGIN_Y - SCALED_HEIGHT);
+    display_panel_destroy();
+    bool ok = display_panel_create(wanted_hz) == ESP_OK;
+    if(!ok) {
+        ESP_LOGW(TAG, "Panel init at %lu Hz failed, restoring", (unsigned long)wanted_hz);
+        ESP_ERROR_CHECK(display_panel_create(LCD_SPI_FREQ));
     }
-    if(MARGIN_X > 0) {
-        display_paint_bg_rect(0, MARGIN_Y, MARGIN_X, SCALED_HEIGHT);
-        display_paint_bg_rect(
-            MARGIN_X + SCALED_WIDTH, MARGIN_Y,
-            LCD_H_RES - MARGIN_X - SCALED_WIDTH, SCALED_HEIGHT);
-    }
-
-    for(size_t stripe_y = 0; stripe_y < SCALED_HEIGHT; stripe_y += STRIPE_HEIGHT) {
-        size_t stripe_h = STRIPE_HEIGHT;
-        if(stripe_y + stripe_h > SCALED_HEIGHT) {
-            stripe_h = SCALED_HEIGHT - stripe_y;
-        }
-
-        /* Render stripe into buffer */
-        for(size_t row = 0; row < stripe_h; row++) {
-            const size_t sy = stripe_y + row;
-            const uint8_t mono_y = y_scale_lut[sy];
-            const size_t page = mono_y >> 3;
-            const uint8_t bit_mask = 1U << (mono_y & 0x07);
-            uint16_t* dst = &rgb565_buf[row * SCALED_WIDTH];
-            /* Vertical ramp is one lookup per row; horizontal needs one per
-             * column, which is the same cost as the x_scale_lut read already
-             * in this loop. */
-            const size_t panel_y = MARGIN_Y + sy;
-            if(grad_enabled && grad_horizontal) {
-                for(size_t sx = 0; sx < SCALED_WIDTH; sx++) {
-                    const uint8_t mono_x = x_scale_lut[sx];
-                    const bool pixel_set = (data[page * FB_WIDTH + mono_x] & bit_mask) != 0;
-                    dst[sx] = pixel_set ? bg_color :
-                                          grad_lut[MARGIN_X + sx][panel_y & (GRAD_DITHER - 1)];
-                }
-            } else if(grad_enabled) {
-                /* Row is fixed, so the dither phase is the x coordinate. */
-                const uint16_t* row_ramp = grad_lut[panel_y];
-                for(size_t sx = 0; sx < SCALED_WIDTH; sx++) {
-                    const uint8_t mono_x = x_scale_lut[sx];
-                    const bool pixel_set = (data[page * FB_WIDTH + mono_x] & bit_mask) != 0;
-                    dst[sx] = pixel_set ? bg_color : row_ramp[sx & (GRAD_DITHER - 1)];
-                }
-            } else {
-                for(size_t sx = 0; sx < SCALED_WIDTH; sx++) {
-                    const uint8_t mono_x = x_scale_lut[sx];
-                    const bool pixel_set = (data[page * FB_WIDTH + mono_x] & bit_mask) != 0;
-                    dst[sx] = pixel_set ? bg_color : fg_color;
-                }
-            }
-        }
-
-        /* DMA send this stripe */
-        if(!furi_hal_display_send_bitmap(
-               MARGIN_X, MARGIN_Y + stripe_y,
-               MARGIN_X + SCALED_WIDTH, MARGIN_Y + stripe_y + stripe_h,
-               rgb565_buf)) break;
-    }
-
     furi_hal_spi_bus_unlock();
-    perf_frame_done();
+
+    display_send_rect(0, 0, LCD_H_RES, LCD_V_RES, display_fill_bg, NULL);
+    display_wait_transfers();
+    furi_hal_spi_bus_lock();
+    esp_lcd_panel_disp_on_off(panel_handle, true);
+    furi_hal_spi_bus_unlock();
+
+    shown_type = DisplayFrameNone;
+    atomic_store(&full_dirty, true);
+    display_release();
+    return ok;
+}
+
+bool furi_hal_display_store_fast_spi(bool fast) {
+    nvs_handle_t nvs;
+    if(nvs_open(LCD_NVS_NAMESPACE, NVS_READWRITE, &nvs) != ESP_OK) return false;
+    bool ok = nvs_set_u8(nvs, LCD_NVS_KEY_FAST, fast ? 1 : 0) == ESP_OK;
+    ok = ok && nvs_commit(nvs) == ESP_OK;
+    nvs_close(nvs);
+    return ok;
 }
 
 void furi_hal_display_set_backlight(uint8_t brightness) {
@@ -486,10 +736,12 @@ void furi_hal_display_set_backlight(uint8_t brightness) {
 
 void furi_hal_display_sleep(void) {
     if(!panel_handle) return;
+    const bool acquired = display_acquire();
     furi_hal_spi_bus_lock();
     /* SLPIN: stop the panel's internal oscillator/booster to cut idle current */
     esp_lcd_panel_disp_on_off(panel_handle, false);
     furi_hal_spi_bus_unlock();
+    if(acquired) display_release();
 }
 
 uint16_t furi_hal_display_get_h_res(void) {
@@ -510,27 +762,37 @@ void furi_hal_display_blit_rgb565(
     uint16_t width,
     uint16_t height,
     const uint16_t* data) {
-    if(!panel_handle || !rgb565_buf || !data || !width || !height) return;
+    if(!panel_handle || !stripe_buf[0] || !data || !width || !height) return;
     if(x >= LCD_H_RES || y >= LCD_V_RES) return;
     if((uint32_t)x + width > LCD_H_RES || (uint32_t)y + height > LCD_V_RES) return;
+    if(!display_acquire()) return;
 
-    furi_hal_spi_bus_lock();
-    for(uint16_t row = 0; row < height; row += STRIPE_HEIGHT) {
-        uint16_t rows = STRIPE_HEIGHT;
-        if(row + rows > height) rows = height - row;
+    /* Stripes are cut on whole source rows, so the tightly packed source can
+     * be copied with one memcpy per stripe. */
+    const size_t rows_max = STRIPE_PIXELS / width;
+    for(size_t row = 0; row < height; row += rows_max) {
+        size_t rows = height - row;
+        if(rows > rows_max) rows = rows_max;
 
-        memcpy(
-            rgb565_buf,
-            &data[(size_t)row * width],
-            (size_t)width * rows * sizeof(uint16_t));
+        uint16_t* buf = stripe_buf[stripe_next];
+        stripe_next ^= 1;
+        memcpy(buf, &data[row * width], rows * width * sizeof(uint16_t));
 
-        if(!furi_hal_display_send_bitmap(
-               x, y + row, x + width, y + row + rows, rgb565_buf)) break;
+        furi_hal_spi_bus_lock();
+        esp_err_t err =
+            esp_lcd_panel_draw_bitmap(panel_handle, x, y + row, x + width, y + row + rows, buf);
+        furi_hal_spi_bus_unlock();
+        if(err != ESP_OK) break;
     }
-    furi_hal_spi_bus_unlock();
+    display_wait_transfers();
+
+    /* The GUI no longer knows what the panel shows. */
+    atomic_store(&full_dirty, true);
+    display_release();
 }
 
 void furi_hal_display_set_fg_color(uint16_t color) {
+    if(fg_color != color) atomic_store(&full_dirty, true);
     fg_color = color;
 }
 
@@ -539,6 +801,7 @@ uint16_t furi_hal_display_get_fg_color(void) {
 }
 
 void furi_hal_display_set_bg_color(uint16_t color) {
+    if(bg_color != color) atomic_store(&full_dirty, true);
     bg_color = color;
 }
 

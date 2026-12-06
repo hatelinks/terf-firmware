@@ -35,7 +35,13 @@ ARRAY_DEF(CanvasCallbackPairArray, CanvasCallbackPair, M_POD_OPLIST); //-V658
 
 ALGO_DEF(CanvasCallbackPairArray, CanvasCallbackPairArray_t);
 
+typedef struct CanvasSurface CanvasSurface;
+
 /** Canvas structure
+ *
+ * `fb` is the 128x64 mono target of the compatibility layer. `native_fb`
+ * draws the same u8g2 primitives into the 320x170 RGB565 surface. `active`
+ * points at the one the current frame uses.
  */
 struct Canvas {
     u8g2_t fb;
@@ -47,6 +53,10 @@ struct Canvas {
     CompressIcon* compress_icon;
     CanvasCallbackPairArray_t canvas_callback_pair;
     FuriMutex* mutex;
+    u8g2_t* active;
+    u8g2_t native_fb;
+    CanvasSurface* surface;
+    bool native;
 };
 
 /** Allocate memory and initialize canvas
@@ -54,6 +64,38 @@ struct Canvas {
  * @return     Canvas instance
  */
 Canvas* canvas_init(void);
+
+/** Choose the target of the next frame
+ *
+ * Native frames are 320x170 RGB565, compatibility frames 128x64 mono. Call
+ * before every native frame: it fetches the frame buffer from the display.
+ *
+ * @param      canvas  Canvas instance
+ * @param      native  true for a native frame
+ *
+ * @return     the mode in effect; false if native was requested but there is
+ *             no memory for the frame buffers
+ */
+bool canvas_set_native(Canvas* canvas, bool native);
+
+/** Start a native frame in a caller-owned buffer instead of the display's
+ *
+ * The frame must not be committed. End it with canvas_set_native(canvas,
+ * false). Used to render screenshots.
+ *
+ * @param      canvas  Canvas instance
+ * @param      pixels  CANVAS_NATIVE_WIDTH * CANVAS_NATIVE_HEIGHT pixels
+ *
+ * @return     false if the native canvas has never been used
+ */
+bool canvas_set_native_target(Canvas* canvas, uint16_t* pixels);
+
+/** Set the drawing region of a native frame to a centered 128x64 box, for
+ * content laid out for the mono canvas.
+ *
+ * @param      canvas  Canvas instance
+ */
+void canvas_frame_set_compat(Canvas* canvas);
 
 /** Free canvas memory
  *

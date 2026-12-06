@@ -30,6 +30,8 @@ struct View {
 
     void* model;
     void* context;
+
+    bool native;
 };
 
 /** Initialize View (for internal use) */

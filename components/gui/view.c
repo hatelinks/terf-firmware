@@ -1,4 +1,5 @@
 #include "view_i.h"
+#include "canvas_i.h"
 #include <esp_heap_caps.h>
 
 /* Views and their models are accessed by tasks, never by DMA or cache-off
@@ -158,12 +159,24 @@ void view_unlock_model(View* view) {
     }
 }
 
+void view_set_native(View* view, bool native) {
+    furi_check(view);
+    view->native = native;
+}
+
 void view_draw(View* view, Canvas* canvas) {
     furi_check(view);
     if(view->draw_callback) {
+        /* A 128x64 view inside a native frame (a mono view stacked on a
+         * native one) keeps its layout: it is drawn unscaled in the middle. */
+        const bool boxed = canvas_is_native(canvas) && !view->native;
+        if(boxed) canvas_frame_set_compat(canvas);
+
         void* data = view_get_model(view);
         view->draw_callback(canvas, data);
         view_unlock_model(view);
+
+        if(boxed) canvas_frame_set(canvas, 0, 0, CANVAS_NATIVE_WIDTH, CANVAS_NATIVE_HEIGHT);
     }
 }
 

@@ -80,6 +80,7 @@ void view_holder_set_view(ViewHolder* view_holder, View* view) {
         view_set_update_callback(view_holder->view, view_holder_update);
         view_set_update_callback_context(view_holder->view, view_holder);
 
+        view_port_set_native(view_holder->view_port, view_holder->view->native);
         view_enter(view_holder->view);
         view_port_enabled_set(view_holder->view_port, true);
         view_port_update(view_holder->view_port);

@@ -17,6 +17,8 @@ struct ViewPort {
     uint8_t width;
     uint8_t height;
 
+    bool native;
+
     ViewPortDrawCallback draw_callback;
     void* draw_callback_context;
 

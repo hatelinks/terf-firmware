@@ -139,9 +139,22 @@ void gui_request_redraw(Gui* gui);
  * @param      gui       Gui instance
  * @param      buffer    destination
  * @param      size      destination size, at least gui_get_framebuffer_size
- * @return     true if a frame was copied
+ * @return     true if a frame was copied; false when the screen is drawn
+ *             on the native canvas (see gui_get_native_snapshot)
  */
 bool gui_get_frame_snapshot(Gui* gui, uint8_t* buffer, size_t size);
+
+/** Draw the current native frame, without the overlay, into a buffer
+ *
+ * For screenshots of native 320x170 screens, where gui_get_frame_snapshot has
+ * no mono frame to return.
+ *
+ * @param      gui     Gui instance
+ * @param      buffer  CANVAS_NATIVE_WIDTH * CANVAS_NATIVE_HEIGHT pixels,
+ *                     RGB565 with the bytes swapped
+ * @return     true if the screen is native and was drawn
+ */
+bool gui_get_native_snapshot(Gui* gui, uint16_t* buffer);
 
 /** Set lockdown mode
  *

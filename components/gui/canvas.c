@@ -1,4 +1,5 @@
 #include "canvas_i.h"
+#include "canvas_surface.h"
 
 #include <momentum/asset_packs.h>
 #include "icon_animation_i.h"
@@ -18,6 +19,192 @@ const CanvasFontParameters canvas_font_params[FontTotalNumber] = {
     [FontBatteryPercent] = {.leading_default = 11, .leading_min = 9, .height = 6, .descender = 0},
 };
 
+/* Native fonts: the panel is 2.5 times denser than the 128x64 layout, so the
+ * same roles map to larger faces. */
+const CanvasFontParameters canvas_native_font_params[FontTotalNumber] = {
+    [FontPrimary] = {.leading_default = 20, .leading_min = 18, .height = 14, .descender = 4},
+    [FontSecondary] = {.leading_default = 17, .leading_min = 15, .height = 12, .descender = 3},
+    [FontKeyboard] = {.leading_default = 18, .leading_min = 16, .height = 11, .descender = 3},
+    [FontBigNumbers] = {.leading_default = 46, .leading_min = 44, .height = 42, .descender = 0},
+    [FontBatteryPercent] = {.leading_default = 13, .leading_min = 12, .height = 9, .descender = 2},
+};
+
+#define CANVAS_NATIVE_TILE_WIDTH  ((CANVAS_SURFACE_WIDTH + 7) / 8)
+#define CANVAS_NATIVE_TILE_HEIGHT ((CANVAS_SURFACE_HEIGHT + 7) / 8)
+
+_Static_assert(
+    sizeof(CanvasSurfaceSpan) == sizeof(FuriHalDisplaySpan),
+    "surface spans are handed to the display HAL as they are");
+
+/* u8g2 calls the low level line callback without a context pointer. There is
+ * one GUI canvas, so its surface is reachable from here. */
+static CanvasSurface* canvas_native_surface = NULL;
+
+static const u8x8_display_info_t canvas_native_display_info = {
+    .tile_width = CANVAS_NATIVE_TILE_WIDTH,
+    .tile_height = CANVAS_NATIVE_TILE_HEIGHT,
+    .pixel_width = CANVAS_SURFACE_WIDTH,
+    .pixel_height = CANVAS_SURFACE_HEIGHT,
+};
+
+static uint8_t
+    canvas_native_display_cb(u8x8_t* u8x8, uint8_t msg, uint8_t arg_int, void* arg_ptr) {
+    UNUSED(arg_int);
+    UNUSED(arg_ptr);
+    if(msg == U8X8_MSG_DISPLAY_SETUP_MEMORY) {
+        u8x8_d_helper_display_setup_memory(u8x8, &canvas_native_display_info);
+    }
+    return 1;
+}
+
+/* Every u8g2 primitive (text, bitmaps, boxes, circles, lines) ends up here as
+ * clipped horizontal and vertical runs. */
+static void canvas_native_ll_hvline(
+    u8g2_t* u8g2,
+    u8g2_uint_t x,
+    u8g2_uint_t y,
+    u8g2_uint_t len,
+    uint8_t dir) {
+    CanvasSurface* surface = canvas_native_surface;
+    /* The tile buffer height is rounded up to 8, so u8g2 clips a few rows
+     * below the real panel height. */
+    if(!surface || !surface->target || !len) return;
+    if(x >= CANVAS_SURFACE_WIDTH || y >= CANVAS_SURFACE_HEIGHT) return;
+
+    const CanvasSurfaceDraw draw = (CanvasSurfaceDraw)(u8g2->draw_color <= 2 ? u8g2->draw_color : 1);
+    if(dir == 0) {
+        if(x + len > CANVAS_SURFACE_WIDTH) len = CANVAS_SURFACE_WIDTH - x;
+        canvas_surface_hline(surface, x, y, len, draw);
+    } else {
+        if(y + len > CANVAS_SURFACE_HEIGHT) len = CANVAS_SURFACE_HEIGHT - y;
+        canvas_surface_vline(surface, x, y, len, draw);
+    }
+}
+
+static inline uint16_t canvas_native_pack(uint32_t rgb) {
+    const uint16_t v = (uint16_t)(((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F));
+    /* The panel takes the high byte first. */
+    return (uint16_t)((v << 8) | (v >> 8));
+}
+
+static void canvas_native_theme(Canvas* canvas) {
+    /* Same pair as the compatibility layer: the HAL "fg" is the color of
+     * clear pixels (paper), its "bg" the color of drawn pixels (ink). */
+    canvas->surface->color[CanvasSurfaceDrawPaper] = furi_hal_display_get_fg_color();
+    canvas->surface->color[CanvasSurfaceDrawInk] = furi_hal_display_get_bg_color();
+}
+
+bool canvas_set_native(Canvas* canvas, bool native) {
+    furi_check(canvas);
+
+    if(native) {
+        uint16_t* pixels = furi_hal_display_native_begin();
+        if(pixels && !canvas->surface) {
+            canvas->surface = malloc(sizeof(CanvasSurface));
+            canvas_surface_init(canvas->surface);
+            canvas_native_surface = canvas->surface;
+        }
+        if(!pixels) native = false;
+        if(native) {
+            if(!canvas->native) canvas_surface_invalidate(canvas->surface);
+            canvas_surface_begin(canvas->surface, pixels);
+            canvas_native_theme(canvas);
+        }
+    }
+
+    if(!native && canvas->surface) canvas->surface->target = NULL;
+    canvas->native = native;
+    canvas->active = native ? &canvas->native_fb : &canvas->fb;
+    return native;
+}
+
+bool canvas_set_native_target(Canvas* canvas, uint16_t* pixels) {
+    furi_check(canvas);
+    furi_check(pixels);
+    if(!canvas->surface) return false;
+
+    canvas_surface_begin(canvas->surface, pixels);
+    /* Nothing is known about the content of a caller-owned buffer. */
+    canvas->surface->target->filled = false;
+    /* This frame never reaches the panel, so the next real one cannot be
+     * compared with it. */
+    canvas_surface_invalidate(canvas->surface);
+    canvas_native_theme(canvas);
+    canvas->native = true;
+    canvas->active = &canvas->native_fb;
+    return true;
+}
+
+void canvas_frame_set_compat(Canvas* canvas) {
+    furi_check(canvas);
+    canvas_frame_set(
+        canvas, (CANVAS_SURFACE_WIDTH - 128) / 2, (CANVAS_SURFACE_HEIGHT - 64) / 2, 128, 64);
+}
+
+bool canvas_is_native(const Canvas* canvas) {
+    furi_check(canvas);
+    return canvas->native;
+}
+
+void canvas_set_color_rgb(Canvas* canvas, uint32_t rgb) {
+    furi_check(canvas);
+    if(!canvas->native) {
+        canvas_set_color(canvas, ColorBlack);
+        return;
+    }
+    canvas->surface->color[CanvasSurfaceDrawInk] = canvas_native_pack(rgb);
+    u8g2_SetDrawColor(canvas->active, 1);
+}
+
+void canvas_clear_rgb(Canvas* canvas, uint32_t rgb) {
+    furi_check(canvas);
+    if(!canvas->native) {
+        canvas_clear(canvas);
+        return;
+    }
+    const uint16_t color = canvas_native_pack(rgb);
+    canvas->surface->color[CanvasSurfaceDrawPaper] = color;
+    canvas_surface_clear(canvas->surface, color);
+}
+
+void canvas_draw_rgb565(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    size_t width,
+    size_t height,
+    const uint16_t* data) {
+    furi_check(canvas);
+    if(!canvas->native || !data) return;
+    canvas_surface_blit(
+        canvas->surface, x + canvas->offset_x, y + canvas->offset_y, width, height, data);
+}
+
+static void canvas_commit_native(Canvas* canvas) {
+#ifndef PERF_OVERLAY_DISABLED
+    {
+        /* Debug overlay (perf_probe): fps, free heap/PSRAM, last input latency. */
+        char perf_text[40];
+        perf_overlay_text(perf_text, sizeof(perf_text));
+        canvas_native_theme(canvas);
+        u8g2_SetFont(canvas->active, u8g2_font_6x10_tr);
+        const u8g2_uint_t width = u8g2_GetStrWidth(canvas->active, perf_text) + 4;
+        u8g2_SetDrawColor(canvas->active, 0);
+        u8g2_DrawBox(canvas->active, 0, CANVAS_SURFACE_HEIGHT - 11, width, 11);
+        u8g2_SetDrawColor(canvas->active, 1);
+        u8g2_DrawStr(canvas->active, 2, CANVAS_SURFACE_HEIGHT - 2, perf_text);
+    }
+#endif
+    CanvasSurfaceSpan spans[CANVAS_SURFACE_HEIGHT];
+    if(canvas_surface_end(canvas->surface, spans)) {
+        furi_hal_display_native_commit((const FuriHalDisplaySpan*)spans);
+    } else {
+        furi_hal_display_native_commit(NULL);
+    }
+    /* The buffer now belongs to the display until the next frame begins. */
+    canvas->surface->target = NULL;
+}
+
 Canvas* canvas_init(void) {
     Canvas* canvas = malloc(sizeof(Canvas));
     canvas->compress_icon = compress_icon_alloc(ICON_DECOMPRESSOR_BUFFER_SIZE);
@@ -30,11 +217,22 @@ Canvas* canvas_init(void) {
 
     // Setup u8g2 - use ESP32 glue callbacks
     u8g2_Setup_st756x_flipper(&canvas->fb, U8G2_R0, u8x8_hw_spi_esp32, u8g2_gpio_and_delay_esp32);
+    canvas->active = &canvas->fb;
     canvas->orientation = CanvasOrientationHorizontal;
     // Initialize display
     u8g2_InitDisplay(&canvas->fb);
     // Wake up display
     u8g2_SetPowerSave(&canvas->fb, 0);
+
+    // Native color target: same u8g2 drawing code, pixels go to RGB565
+    u8g2_SetupDisplay(
+        &canvas->native_fb, canvas_native_display_cb, u8x8_dummy_cb, u8x8_dummy_cb, u8x8_dummy_cb);
+    u8g2_SetupBuffer(
+        &canvas->native_fb,
+        NULL,
+        CANVAS_NATIVE_TILE_HEIGHT,
+        canvas_native_ll_hvline,
+        U8G2_R0);
 
     // Clear buffer and send to device
     canvas_clear(canvas);
@@ -73,6 +271,10 @@ void canvas_reset(Canvas* canvas) {
 
 void canvas_commit(Canvas* canvas) {
     furi_check(canvas);
+    if(canvas->native) {
+        canvas_commit_native(canvas);
+        return;
+    }
 #ifndef PERF_OVERLAY_DISABLED
     {
         /* Debug overlay (perf_probe): fps, free heap/PSRAM, last input latency. */
@@ -141,9 +343,9 @@ size_t canvas_height(const Canvas* canvas) {
 
 size_t canvas_current_font_height(const Canvas* canvas) {
     furi_check(canvas);
-    size_t font_height = u8g2_GetMaxCharHeight(&canvas->fb);
+    size_t font_height = u8g2_GetMaxCharHeight(canvas->active);
 
-    if(canvas->fb.font == u8g2_font_haxrcorp4089_tr) {
+    if(canvas->active->font == u8g2_font_haxrcorp4089_tr) {
         font_height += 1;
     }
 
@@ -152,12 +354,13 @@ size_t canvas_current_font_height(const Canvas* canvas) {
 
 size_t canvas_current_font_width(const Canvas* canvas) {
     furi_assert(canvas);
-    return (size_t)u8g2_GetMaxCharWidth(&canvas->fb);
+    return (size_t)u8g2_GetMaxCharWidth(canvas->active);
 }
 
 const CanvasFontParameters* canvas_get_font_params(const Canvas* canvas, Font font) {
     furi_check(canvas);
     furi_check(font < FontTotalNumber);
+    if(canvas->native) return &canvas_native_font_params[font];
     const CanvasFontParameters* pack_params = asset_packs_swap_font_params(font);
     if(pack_params) return pack_params;
     return &canvas_font_params[font];
@@ -165,10 +368,19 @@ const CanvasFontParameters* canvas_get_font_params(const Canvas* canvas, Font fo
 
 void canvas_clear(Canvas* canvas) {
     furi_check(canvas);
+    if(canvas->native) {
+        if(!canvas->surface->target) return;
+        canvas_native_theme(canvas);
+        canvas_surface_clear(
+            canvas->surface,
+            canvas->surface->color[momentum_settings.dark_mode ? CanvasSurfaceDrawInk :
+                                                                 CanvasSurfaceDrawPaper]);
+        return;
+    }
     if(momentum_settings.dark_mode) {
-        u8g2_FillBuffer(&canvas->fb);
+        u8g2_FillBuffer(canvas->active);
     } else {
-        u8g2_ClearBuffer(&canvas->fb);
+        u8g2_ClearBuffer(canvas->active);
     }
 }
 
@@ -181,41 +393,55 @@ void canvas_set_color(Canvas* canvas, Color color) {
             color = ColorBlack;
         }
     }
-    u8g2_SetDrawColor(&canvas->fb, color);
+    if(canvas->native) canvas_native_theme(canvas);
+    u8g2_SetDrawColor(canvas->active, color);
 }
 
 void canvas_set_font_direction(Canvas* canvas, CanvasDirection dir) {
     furi_check(canvas);
-    u8g2_SetFontDirection(&canvas->fb, dir);
+    u8g2_SetFontDirection(canvas->active, dir);
 }
 
 void canvas_invert_color(Canvas* canvas) {
-    if(canvas->fb.draw_color == ColorXOR && momentum_settings.dark_mode) {
-        canvas->fb.draw_color = ColorBlack;
+    if(canvas->active->draw_color == ColorXOR && momentum_settings.dark_mode) {
+        canvas->active->draw_color = ColorBlack;
     } else {
-        canvas->fb.draw_color = !canvas->fb.draw_color;
+        canvas->active->draw_color = !canvas->active->draw_color;
     }
 }
 
 void canvas_set_font(Canvas* canvas, Font font) {
     furi_check(canvas);
-    u8g2_SetFontMode(&canvas->fb, 1);
+    u8g2_SetFontMode(canvas->active, 1);
+
+    if(canvas->native) {
+        static const uint8_t* const native_fonts[FontTotalNumber] = {
+            [FontPrimary] = u8g2_font_helvB14_tr,
+            [FontSecondary] = u8g2_font_helvR12_tr,
+            [FontKeyboard] = u8g2_font_profont17_mr,
+            [FontBigNumbers] = u8g2_font_logisoso42_tn,
+            [FontBatteryPercent] = u8g2_font_helvB10_tr,
+        };
+        furi_check(font < FontTotalNumber);
+        u8g2_SetFont(canvas->active, native_fonts[font]);
+        return;
+    }
 
     const uint8_t* pack_font = asset_packs_swap_font(font);
     if(pack_font) {
-        u8g2_SetFont(&canvas->fb, pack_font);
+        u8g2_SetFont(canvas->active, pack_font);
         return;
     }
     if(font == FontPrimary) {
-        u8g2_SetFont(&canvas->fb, u8g2_font_helvB08_tr);
+        u8g2_SetFont(canvas->active, u8g2_font_helvB08_tr);
     } else if(font == FontSecondary) {
-        u8g2_SetFont(&canvas->fb, u8g2_font_haxrcorp4089_tr);
+        u8g2_SetFont(canvas->active, u8g2_font_haxrcorp4089_tr);
     } else if(font == FontKeyboard) {
-        u8g2_SetFont(&canvas->fb, u8g2_font_profont11_mr);
+        u8g2_SetFont(canvas->active, u8g2_font_profont11_mr);
     } else if(font == FontBigNumbers) {
-        u8g2_SetFont(&canvas->fb, u8g2_font_profont22_tn);
+        u8g2_SetFont(canvas->active, u8g2_font_profont22_tn);
     } else if(font == FontBatteryPercent) {
-        u8g2_SetFont(&canvas->fb, u8g2_font_5x7_tr);
+        u8g2_SetFont(canvas->active, u8g2_font_5x7_tr);
     } else {
         furi_crash();
     }
@@ -223,8 +449,8 @@ void canvas_set_font(Canvas* canvas, Font font) {
 
 void canvas_set_custom_u8g2_font(Canvas* canvas, const uint8_t* font) {
     furi_check(canvas);
-    u8g2_SetFontMode(&canvas->fb, 1);
-    u8g2_SetFont(&canvas->fb, font);
+    u8g2_SetFontMode(canvas->active, 1);
+    u8g2_SetFont(canvas->active, font);
 }
 
 void canvas_draw_str(Canvas* canvas, int32_t x, int32_t y, const char* str) {
@@ -232,7 +458,7 @@ void canvas_draw_str(Canvas* canvas, int32_t x, int32_t y, const char* str) {
     if(!str) return;
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawUTF8(&canvas->fb, x, y, str);
+    u8g2_DrawUTF8(canvas->active, x, y, str);
 }
 
 void canvas_draw_str_aligned(
@@ -246,7 +472,7 @@ void canvas_draw_str_aligned(
     if(!str) return;
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_t* fb = &canvas->fb;
+    u8g2_t* fb = canvas->active;
 
     switch(horizontal) {
     case AlignLeft:
@@ -282,12 +508,12 @@ void canvas_draw_str_aligned(
 uint16_t canvas_string_width(Canvas* canvas, const char* str) {
     furi_check(canvas);
     if(!str) return 0;
-    return u8g2_GetUTF8Width(&canvas->fb, str);
+    return u8g2_GetUTF8Width(canvas->active, str);
 }
 
 size_t canvas_glyph_width(Canvas* canvas, uint16_t symbol) {
     furi_check(canvas);
-    return u8g2_GetGlyphWidth(&canvas->fb, symbol);
+    return u8g2_GetGlyphWidth(canvas->active, symbol);
 }
 
 void canvas_draw_bitmap(
@@ -304,7 +530,7 @@ void canvas_draw_bitmap(
     uint8_t* bitmap_data = NULL;
     compress_icon_decode(canvas->compress_icon, compressed_bitmap_data, &bitmap_data);
     canvas_draw_u8g2_bitmap(
-        &canvas->fb, x, y, width, height, bitmap_data, IconRotation0);
+        canvas->active, x, y, width, height, bitmap_data, IconRotation0);
 }
 
 void canvas_draw_icon_animation(
@@ -321,7 +547,7 @@ void canvas_draw_icon_animation(
     compress_icon_decode(
         canvas->compress_icon, icon_animation_get_data(icon_animation), &icon_data);
     canvas_draw_u8g2_bitmap(
-        &canvas->fb,
+        canvas->active,
         x,
         y,
         icon_animation_get_width(icon_animation),
@@ -355,7 +581,7 @@ void canvas_draw_icon_animation_ex(
     const int32_t height = icon_animation_get_height(icon_animation);
 
     canvas_draw_u8g2_bitmap(
-        &canvas->fb,
+        canvas->active,
         x,
         y,
         (width * width_scale) / 100,
@@ -482,7 +708,7 @@ void canvas_draw_icon_ex(
     icon = asset_packs_swap_icon(icon);
     compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
     canvas_draw_u8g2_bitmap(
-        &canvas->fb,
+        canvas->active,
         x,
         y,
         icon_get_width(icon),
@@ -501,7 +727,7 @@ void canvas_draw_icon(Canvas* canvas, int32_t x, int32_t y, const Icon* icon) {
     icon = asset_packs_swap_icon(icon);
     compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
     canvas_draw_u8g2_bitmap(
-        &canvas->fb,
+        canvas->active,
         x,
         y,
         icon_get_width(icon),
@@ -514,12 +740,12 @@ void canvas_draw_dot(Canvas* canvas, int32_t x, int32_t y) {
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawPixel(&canvas->fb, x, y);
+    u8g2_DrawPixel(canvas->active, x, y);
 }
 
 void canvas_draw_overlay(Canvas* canvas) {
     furi_check(canvas);
-    u8g2_t* fb = &canvas->fb;
+    u8g2_t* fb = canvas->active;
     const uint8_t original_color = fb->draw_color;
     canvas_set_color(canvas, ColorWhite);
     for(size_t y = 0; y < canvas->height; y++) {
@@ -535,7 +761,7 @@ void canvas_draw_box(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t 
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawBox(&canvas->fb, x, y, width, height);
+    u8g2_DrawBox(canvas->active, x, y, width, height);
 }
 
 void canvas_draw_rbox(
@@ -548,14 +774,14 @@ void canvas_draw_rbox(
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawRBox(&canvas->fb, x, y, width, height, radius);
+    u8g2_DrawRBox(canvas->active, x, y, width, height, radius);
 }
 
 void canvas_draw_frame(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t height) {
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawFrame(&canvas->fb, x, y, width, height);
+    u8g2_DrawFrame(canvas->active, x, y, width, height);
 }
 
 void canvas_draw_rframe(
@@ -568,7 +794,7 @@ void canvas_draw_rframe(
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawRFrame(&canvas->fb, x, y, width, height, radius);
+    u8g2_DrawRFrame(canvas->active, x, y, width, height, radius);
 }
 
 void canvas_draw_line(Canvas* canvas, int32_t x1, int32_t y1, int32_t x2, int32_t y2) {
@@ -577,21 +803,21 @@ void canvas_draw_line(Canvas* canvas, int32_t x1, int32_t y1, int32_t x2, int32_
     y1 += canvas->offset_y;
     x2 += canvas->offset_x;
     y2 += canvas->offset_y;
-    u8g2_DrawLine(&canvas->fb, x1, y1, x2, y2);
+    u8g2_DrawLine(canvas->active, x1, y1, x2, y2);
 }
 
 void canvas_draw_circle(Canvas* canvas, int32_t x, int32_t y, size_t radius) {
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawCircle(&canvas->fb, x, y, radius, U8G2_DRAW_ALL);
+    u8g2_DrawCircle(canvas->active, x, y, radius, U8G2_DRAW_ALL);
 }
 
 void canvas_draw_disc(Canvas* canvas, int32_t x, int32_t y, size_t radius) {
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawDisc(&canvas->fb, x, y, radius, U8G2_DRAW_ALL);
+    u8g2_DrawDisc(canvas->active, x, y, radius, U8G2_DRAW_ALL);
 }
 
 void canvas_draw_triangle(
@@ -644,14 +870,14 @@ void canvas_draw_xbm_ex(
     x += canvas->offset_x;
     y += canvas->offset_y;
     canvas_draw_u8g2_bitmap(
-        &canvas->fb, x, y, width, height, bitmap_data, rotation);
+        canvas->active, x, y, width, height, bitmap_data, rotation);
 }
 
 void canvas_draw_glyph(Canvas* canvas, int32_t x, int32_t y, uint16_t ch) {
     furi_check(canvas);
     x += canvas->offset_x;
     y += canvas->offset_y;
-    u8g2_DrawGlyph(&canvas->fb, x, y, ch);
+    u8g2_DrawGlyph(canvas->active, x, y, ch);
 }
 
 void canvas_draw_icon_bitmap(
@@ -671,17 +897,19 @@ void canvas_draw_icon_bitmap(
     // rather than the icon's own, so a replacement of a different size would
     // be decoded against the wrong stride.
     compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
-    u8g2_DrawXBM(&canvas->fb, x, y, w, h, icon_data);
+    u8g2_DrawXBM(canvas->active, x, y, w, h, icon_data);
 }
 
 void canvas_set_bitmap_mode(Canvas* canvas, bool alpha) {
-    u8g2_SetBitmapMode(&canvas->fb, alpha ? 1 : 0);
+    u8g2_SetBitmapMode(canvas->active, alpha ? 1 : 0);
 }
 
 void canvas_set_orientation(Canvas* canvas, CanvasOrientation orientation) {
     furi_check(canvas);
     const u8g2_cb_t* rotate_cb = NULL;
     bool need_swap = false;
+    /* The native canvas is landscape only. */
+    if(canvas->native) return;
     if(canvas->orientation != orientation) {
         switch(orientation) {
         case CanvasOrientationHorizontal:

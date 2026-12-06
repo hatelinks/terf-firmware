@@ -470,6 +470,63 @@ void canvas_draw_icon_bitmap(
     int16_t h,
     const Icon* icon);
 
+/** Native canvas size: the whole panel. */
+#define CANVAS_NATIVE_WIDTH  320
+#define CANVAS_NATIVE_HEIGHT 170
+
+/** Check whether this frame is a native color frame
+ *
+ * A view gets a native canvas after view_set_native() or
+ * view_port_set_native(). It is 320x170, all drawing functions work in panel
+ * pixels and the fonts are larger. Everything else gets the 128x64 mono
+ * canvas, scaled to the panel.
+ *
+ * @param      canvas  Canvas instance
+ *
+ * @return     true for a native frame
+ */
+bool canvas_is_native(const Canvas* canvas);
+
+/** Set an RGB drawing color
+ *
+ * Applies to everything drawn until the next canvas_set_color() or
+ * canvas_set_color_rgb(). On a mono canvas it selects ColorBlack.
+ *
+ * @param      canvas  Canvas instance
+ * @param      rgb     0xRRGGBB
+ */
+void canvas_set_color_rgb(Canvas* canvas, uint32_t rgb);
+
+/** Clear a native canvas with an RGB color
+ *
+ * The color also becomes the background for ColorWhite and ColorXOR until the
+ * next canvas_set_color(). On a mono canvas this is canvas_clear().
+ *
+ * @param      canvas  Canvas instance
+ * @param      rgb     0xRRGGBB
+ */
+void canvas_clear_rgb(Canvas* canvas, uint32_t rgb);
+
+/** Draw an RGB565 image on a native canvas
+ *
+ * Does nothing on a mono canvas.
+ *
+ * @param      canvas  Canvas instance
+ * @param      x       x coordinate
+ * @param      y       y coordinate
+ * @param      width   image width
+ * @param      height  image height
+ * @param      data    width * height pixels, RGB565 with the bytes swapped
+ *                     (the format of furi_hal_display_blit_rgb565)
+ */
+void canvas_draw_rgb565(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    size_t width,
+    size_t height,
+    const uint16_t* data);
+
 #ifdef __cplusplus
 }
 #endif

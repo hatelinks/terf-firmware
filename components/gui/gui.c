@@ -279,12 +279,48 @@ static void gui_redraw_overlay(Gui* gui) {
     gui->overlay_callback(gui->canvas, gui->overlay_context);
 }
 
+/* The view port that would cover the screen, if it asks for the native
+ * canvas. A native view port owns the whole panel. */
+static ViewPort* gui_native_view_port(Gui* gui) {
+    ViewPort* view_port = NULL;
+    if(gui_is_lockdown(gui)) {
+        view_port = gui_view_port_find_enabled(gui->layers[GuiLayerDesktop]);
+    } else {
+        view_port = gui_view_port_find_enabled(gui->layers[GuiLayerFullscreen]);
+        if(!view_port) view_port = gui_view_port_find_enabled(gui->layers[GuiLayerWindow]);
+        if(!view_port) view_port = gui_view_port_find_enabled(gui->layers[GuiLayerDesktop]);
+    }
+    return (view_port && view_port_is_native(view_port)) ? view_port : NULL;
+}
+
+static void gui_redraw_native(Gui* gui, ViewPort* view_port, bool overlay) {
+    canvas_reset(gui->canvas);
+    canvas_frame_set(gui->canvas, 0, 0, CANVAS_NATIVE_WIDTH, CANVAS_NATIVE_HEIGHT);
+    view_port_draw(view_port, gui->canvas);
+
+    if(overlay && gui->overlay_callback) {
+        /* The overlay is laid out for 128x64. */
+        canvas_frame_set_compat(gui->canvas);
+        canvas_set_color(gui->canvas, ColorBlack);
+        canvas_set_font(gui->canvas, FontSecondary);
+        gui->overlay_callback(gui->canvas, gui->overlay_context);
+    }
+}
+
 static void gui_redraw(Gui* gui) {
     furi_assert(gui);
     gui_lock(gui);
 
     do {
         if(gui->direct_draw) break;
+
+        ViewPort* native_view_port = gui_native_view_port(gui);
+        gui->native_frame = canvas_set_native(gui->canvas, native_view_port != NULL);
+        if(gui->native_frame) {
+            gui_redraw_native(gui, native_view_port, true);
+            canvas_commit(gui->canvas);
+            break;
+        }
 
         canvas_reset(gui->canvas);
 
@@ -555,12 +591,29 @@ bool gui_get_frame_snapshot(Gui* gui, uint8_t* buffer, size_t size) {
     furi_check(buffer);
     bool copied = false;
     gui_lock(gui);
-    if(gui->snapshot && size >= gui->snapshot_size) {
+    if(!gui->native_frame && gui->snapshot && size >= gui->snapshot_size) {
         memcpy(buffer, gui->snapshot, gui->snapshot_size);
         copied = true;
     }
     gui_unlock(gui);
     return copied;
+}
+
+bool gui_get_native_snapshot(Gui* gui, uint16_t* buffer) {
+    furi_check(gui);
+    furi_check(buffer);
+    bool drawn = false;
+    gui_lock(gui);
+    ViewPort* view_port = gui->direct_draw ? NULL : gui_native_view_port(gui);
+    if(view_port && gui->native_frame && canvas_set_native_target(gui->canvas, buffer)) {
+        gui_redraw_native(gui, view_port, false);
+        canvas_set_native(gui->canvas, false);
+        drawn = true;
+    }
+    gui_unlock(gui);
+    /* The canvas lost track of the panel content. */
+    if(drawn) gui_update(gui);
+    return drawn;
 }
 
 void gui_set_lockdown(Gui* gui, bool lockdown) {
@@ -610,12 +663,17 @@ Canvas* gui_direct_draw_acquire(Gui* gui) {
 
     gui_lock(gui);
     gui->direct_draw = true;
+    gui->native_frame = false;
     gui_unlock(gui);
 
+    /* Direct draw always works on the 128x64 canvas. */
+    canvas_set_native(gui->canvas, false);
     canvas_set_orientation(gui->canvas, CanvasOrientationHorizontal);
     canvas_frame_set(gui->canvas, 0, 0, GUI_DISPLAY_WIDTH, GUI_DISPLAY_HEIGHT);
     canvas_reset(gui->canvas);
     canvas_commit(gui->canvas);
+    /* The caller may draw to the panel itself: let the frame finish first. */
+    furi_hal_display_wait_idle();
 
     return gui->canvas;
 }
@@ -623,6 +681,8 @@ Canvas* gui_direct_draw_acquire(Gui* gui) {
 void gui_direct_draw_release(Gui* gui) {
     furi_check(gui);
 
+    /* Whatever was drawn directly is unknown to the display pipeline. */
+    furi_hal_display_invalidate();
     canvas_reset(gui->canvas);
     canvas_commit(gui->canvas);
 

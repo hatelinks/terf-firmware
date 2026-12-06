@@ -1,6 +1,6 @@
 /**
  * @file furi_hal_display.h
- * Display HAL API (ESP32-C6, ST7789V2 via esp_lcd)
+ * Display HAL API (ESP32-S3, ST7789 via esp_lcd)
  */
 
 #pragma once
@@ -18,15 +18,73 @@ extern "C" {
  */
 void furi_hal_display_init(void);
 
-/** Commit display buffer to screen
+/** Commit a compatibility frame
  *
- * Converts u8g2 mono framebuffer (128x64, 1bpp tile format) to
- * RGB565 with aspect-fit scaling and sends it to ST7789V2 via DMA.
+ * Takes a u8g2 mono framebuffer (128x64, 1bpp tile format), scales it
+ * aspect-fit to RGB565 and sends the area that changed since the previous
+ * frame. The frame is copied and sent by the flush task: the call returns as
+ * soon as the previous frame has left the bus.
  *
  * @param      data  pointer to u8g2 framebuffer data
  * @param      size  size of framebuffer data in bytes
  */
 void furi_hal_display_commit(const uint8_t* data, uint32_t size);
+
+/** Changed columns [x0, x1) of one row of a native frame. x0 >= x1 means the
+ * row did not change. */
+typedef struct {
+    uint16_t x0;
+    uint16_t x1;
+} FuriHalDisplaySpan;
+
+/** Get the buffer for the next native frame
+ *
+ * The buffer holds h_res * v_res RGB565 pixels, byte-swapped for the panel,
+ * row by row. Two buffers alternate: the returned one is never the one being
+ * sent. Its content is undefined, the caller draws the whole frame.
+ *
+ * @return     frame buffer or NULL when out of memory
+ */
+uint16_t* furi_hal_display_native_begin(void);
+
+/** Commit the native frame drawn into the buffer from
+ * furi_hal_display_native_begin()
+ *
+ * Returns as soon as the previous frame has left the bus; the frame itself is
+ * sent by the flush task.
+ *
+ * @param      spans  changed columns for each of the v_res rows, relative to
+ *                    the previously committed native frame, or NULL to send
+ *                    the whole frame
+ */
+void furi_hal_display_native_commit(const FuriHalDisplaySpan* spans);
+
+/** Forget what the panel shows: the next frame is sent completely.
+ *
+ * Call after drawing to the panel behind the GUI's back.
+ */
+void furi_hal_display_invalidate(void);
+
+/** Block until the frame in flight, if any, is completely on the panel. */
+void furi_hal_display_wait_idle(void);
+
+/** Current panel SPI clock in Hz. */
+uint32_t furi_hal_display_get_spi_speed(void);
+
+/** Switch the panel SPI clock between the default 40 MHz and 80 MHz
+ *
+ * 80 MHz is outside the ST7789 datasheet range and works on most but not all
+ * panels, so the caller must let the user confirm the picture and switch back
+ * otherwise. Re-initializes the panel, the screen goes black for a moment.
+ *
+ * @param      fast  true for 80 MHz
+ *
+ * @return     false if the panel could not be set up at the requested speed
+ */
+bool furi_hal_display_set_fast_spi(bool fast);
+
+/** Remember the SPI clock choice for the next boot. */
+bool furi_hal_display_store_fast_spi(bool fast);
 
 /** Set display backlight brightness
  *
@@ -103,15 +161,15 @@ uint16_t furi_hal_display_get_v_res(void);
  *
  * The returned handle must only be used while the caller holds the SPI bus
  * lock (furi_hal_spi_bus_lock) and has acquired fullscreen access via the
- * GUI service (gui_direct_draw_acquire). The Furi GUI HAL keeps rendering
- * its 128x64 framebuffer, so callers that do not pause the GUI will flicker.
+ * GUI service (gui_direct_draw_acquire). The handle changes when the SPI
+ * clock is switched, so fetch it after acquiring.
  */
 esp_lcd_panel_handle_t furi_hal_display_get_panel_handle(void);
 
 /** Blit a byte-swapped RGB565 image directly to the native color panel.
  *
  * This helper copies the source through the display HAL's small DMA stripe
- * buffer, so the source may live in PSRAM. Callers must first suspend normal
+ * buffers, so the source may live in PSRAM. Callers must first suspend normal
  * GUI rendering with gui_direct_draw_acquire(). Coordinates are in native
  * panel pixels and the source is tightly packed (width pixels per row).
  *

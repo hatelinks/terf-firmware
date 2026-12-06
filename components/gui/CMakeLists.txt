@@ -2,6 +2,7 @@ idf_component_register(
     SRCS
         "gui.c"
         "canvas.c"
+        "canvas_surface.c"
         "icon.c"
         "icon_animation.c"
         "elements.c"
@@ -51,3 +52,9 @@ idf_component_register(
 )
 
 target_compile_definitions(${COMPONENT_LIB} PRIVATE ESP32_HAS_STORAGE=1)
+
+# Every pixel of every frame goes through these.
+set_source_files_properties(
+    canvas.c canvas_surface.c
+    PROPERTIES COMPILE_OPTIONS "-O2"
+)

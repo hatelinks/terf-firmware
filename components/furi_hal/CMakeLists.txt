@@ -28,6 +28,7 @@ set(FURI_HAL_SRCS
     "furi_hal_speaker.c"
     "furi_hal_mic.c"
     "furi_hal_display.c"
+    "furi_hal_display_mono.c"
     "furi_hal_spi_bus.c"
     "furi_hal_spi.c"
     "furi_hal_subghz.c"
@@ -72,6 +73,12 @@ idf_component_register(
 # Set board include path as compile definition
 target_compile_definitions(${COMPONENT_LIB} PUBLIC
     BOARD_INCLUDE="board_${FLIPPER_BOARD}.h"
+)
+
+# The frame path runs for every pixel of every frame.
+set_source_files_properties(
+    furi_hal_display.c furi_hal_display_mono.c
+    PROPERTIES COMPILE_OPTIONS "-O2"
 )
 
 target_compile_options(${COMPONENT_LIB} PRIVATE

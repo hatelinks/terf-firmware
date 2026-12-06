@@ -62,9 +62,10 @@ typedef enum {
 // ---------------------------------------------------------------------------
 
 #define WT_I2C_MAX_FOUND 32
+#define WT_I2C_BUS_COUNT 3
 
 typedef struct {
-    uint8_t bus; // 0 = board bus (IO8/IO18), 1 = serial header pins (IO44 SDA / IO43 SCL)
+    uint8_t bus; // 0 = board bus (IO8/IO18), 1 = IO43 SDA / IO44 SCL, 2 = IO44 SDA / IO43 SCL
     uint8_t found[WT_I2C_MAX_FOUND];
     uint8_t found_count;
     uint8_t selected;
@@ -187,10 +188,12 @@ static bool wt_i2c_probe(i2c_port_t port, uint8_t addr) {
 static bool wt_i2c_prepare(WtI2c* s) {
     if(s->bus == 0) return true;
     if(s->alt_installed) return true;
+    // The serial header carries no fixed I2C meaning: both pin orders are offered.
+    const bool sda_is_43 = (s->bus == 1);
     i2c_config_t conf = {
         .mode = I2C_MODE_MASTER,
-        .sda_io_num = WT_PIN_SER_RX,
-        .scl_io_num = WT_PIN_SER_TX,
+        .sda_io_num = sda_is_43 ? WT_PIN_SER_TX : WT_PIN_SER_RX,
+        .scl_io_num = sda_is_43 ? WT_PIN_SER_RX : WT_PIN_SER_TX,
         .sda_pullup_en = GPIO_PULLUP_ENABLE,
         .scl_pullup_en = GPIO_PULLUP_ENABLE,
         .master.clk_speed = 100000,
@@ -244,14 +247,15 @@ static void wt_i2c_draw(Canvas* canvas, WtApp* app) {
     WtI2c* s = &app->i2c;
     char buf[48];
     canvas_set_font(canvas, FontPrimary);
-    snprintf(
-        buf, sizeof(buf), "I2C %s", s->bus == 0 ? "board IO8/IO18" : "serial IO44/IO43");
+    static const char* const bus_names[WT_I2C_BUS_COUNT] = {
+        "board IO8 IO18", "SDA43 SCL44", "SDA44 SCL43"};
+    snprintf(buf, sizeof(buf), "I2C %s", bus_names[s->bus % WT_I2C_BUS_COUNT]);
     canvas_draw_str(canvas, 2, 10, buf);
     canvas_set_font(canvas, FontSecondary);
 
     if(!s->scanned) {
         canvas_draw_str(canvas, 2, 26, "Hold OK: scan");
-        canvas_draw_str(canvas, 2, 38, "Left/Right: switch bus");
+        canvas_draw_str(canvas, 2, 38, "Left/Right: pick bus");
         canvas_draw_str(canvas, 2, 62, "Back: menu");
         return;
     }
@@ -315,7 +319,8 @@ static bool wt_i2c_input(WtApp* app, InputEvent* event) {
     } else if(press && (event->key == InputKeyLeft || event->key == InputKeyRight)) {
         if(!s->regs_open) {
             wt_i2c_release(s);
-            s->bus ^= 1;
+            s->bus = (uint8_t)((s->bus + (event->key == InputKeyRight ? 1 : WT_I2C_BUS_COUNT - 1)) %
+                               WT_I2C_BUS_COUNT);
             s->scanned = false;
             s->found_count = 0;
         }

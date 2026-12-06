@@ -26,7 +26,7 @@ App `Wire Tools` (Tools category). Wheel = Up/Down, press = OK, Back + wheel = L
 
 | Tool | What it does |
 |---|---|
-| I2C scan | Scans 0x08 to 0x77 on the board bus (IO8 SDA, IO18 SCL) or on the serial header pins (IO44 SDA, IO43 SCL). Hold OK to rescan, OK on a device to read 16 registers, Up/Down to page. |
+| I2C scan | Scans 0x08 to 0x77 on the board bus (IO8 SDA, IO18 SCL) or on the serial header pins in either order (IO43 SDA + IO44 SCL, or IO44 SDA + IO43 SCL). Hold OK to rescan, OK on a device to read 16 registers, Up/Down to page. |
 | SPI chip probe | Reads CC1101 PARTNUM and VERSION and the nRF24 SETUP_AW and STATUS over the shared bus, under the bus lock. Read only. |
 | UART terminal | RX IO44, TX IO43. Left/Right changes the baud rate, OK sends a typed line, hold OK switches text and hex, Up clears. |
 | Logic monitor | Counts edges and shows level and frequency on IO44/IO43, IO8/IO18 or IO1 (IR receiver). OK pauses. |

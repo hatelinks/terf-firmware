@@ -263,9 +263,11 @@ void wlan_app_scene_main_on_enter(void* context) {
     submenu_add_item(
         app->submenu, "Sniffer", MainIndexChannelSniffer,
         wlan_app_scene_main_submenu_cb, app);
-    submenu_add_item(
-        app->submenu, "Probe Sniff", MainIndexProbeSniff,
-        wlan_app_scene_main_submenu_cb, app);
+    if(momentum_settings.wifi_probe_pcap) {
+        submenu_add_item(
+            app->submenu, "Probe log (PCAP)", MainIndexProbeSniff,
+            wlan_app_scene_main_submenu_cb, app);
+    }
     submenu_add_item(
         app->submenu, "Probe Flood", MainIndexProbeFlood,
         wlan_app_scene_main_submenu_cb, app);
@@ -281,16 +283,18 @@ void wlan_app_scene_main_on_enter(void* context) {
     submenu_add_item(
         app->submenu, "Web-Filesystem", MainIndexWebFs,
         wlan_app_scene_main_submenu_cb, app);
-    submenu_add_item(
-        app->submenu,
-        "Channel Survey",
-        MainIndexChannelSurvey,
-        wlan_app_scene_main_submenu_cb,
-        app);
-    submenu_add_item(
-        app->submenu, "WiFi Status", MainIndexWifiStatus, wlan_app_scene_main_submenu_cb, app);
-    submenu_add_item(
-        app->submenu, "RSSI History", MainIndexRssiHistory, wlan_app_scene_main_submenu_cb, app);
+    if(momentum_settings.wifi_scanner) {
+        submenu_add_item(
+            app->submenu,
+            "Channel Survey",
+            MainIndexChannelSurvey,
+            wlan_app_scene_main_submenu_cb,
+            app);
+        submenu_add_item(
+            app->submenu, "WiFi Status", MainIndexWifiStatus, wlan_app_scene_main_submenu_cb, app);
+        submenu_add_item(
+            app->submenu, "RSSI History", MainIndexRssiHistory, wlan_app_scene_main_submenu_cb, app);
+    }
 
     view_dispatcher_switch_to_view(app->view_dispatcher, WlanAppViewSubmenu);
 }

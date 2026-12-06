@@ -81,6 +81,9 @@ typedef enum {
     WlanAppCustomEventSafePortalPage = 239,
     WlanAppCustomEventSafePortalPagePicked = 240,
 
+    WlanAppCustomEventSmbInputDone = 270,
+    WlanAppCustomEventSmbRetry = 271,
+
     WlanAppCustomEventAndroidTvPinDone = 260,
     WlanAppCustomEventAndroidTvRetry = 261,
 } WlanAppCustomEvent;

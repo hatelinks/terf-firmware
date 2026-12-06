@@ -81,6 +81,7 @@ typedef enum {
     MomentumSettingsPageScreen,
     MomentumSettingsPageFrequencies,
     MomentumSettingsPageDolphin,
+    MomentumSettingsPageWifiModules,
     MomentumSettingsPageCount,
 } MomentumSettingsPage;
 
@@ -532,6 +533,9 @@ static void momentum_settings_list_enter(void* context, uint32_t index) {
         } else if(index == 2U) {
             view_dispatcher_send_custom_event(
                 app->view_dispatcher, MomentumSettingsPageMisc);
+        } else if(index == 3U) {
+            view_dispatcher_send_custom_event(
+                app->view_dispatcher, MomentumSettingsPageWifiModules);
         }
     } else if(app->current_page == MomentumSettingsPageInterface) {
         if(index == 0U) {
@@ -905,6 +909,32 @@ static void momentum_settings_scroll_accel_changed(VariableItem* item) {
     variable_item_set_current_value_text(item, index ? "ON" : "OFF");
     app->settings.scroll_accel = momentum_unlock_anim_values[index];
     app->dirty = true;
+}
+
+#define MOMENTUM_WIFI_MODULE_CHANGED(fn, field)                                  \
+    static void fn(VariableItem* item) {                                         \
+        MomentumSettingsApp* app = variable_item_get_context(item);              \
+        uint8_t index = variable_item_get_current_value_index(item);             \
+        variable_item_set_current_value_text(item, index ? "ON" : "OFF");        \
+        app->settings.field = momentum_unlock_anim_values[index];                \
+        app->dirty = true;                                                       \
+    }
+
+MOMENTUM_WIFI_MODULE_CHANGED(momentum_settings_wifi_scanner_changed, wifi_scanner)
+MOMENTUM_WIFI_MODULE_CHANGED(momentum_settings_wifi_probe_pcap_changed, wifi_probe_pcap)
+MOMENTUM_WIFI_MODULE_CHANGED(momentum_settings_wardriving_changed, wardriving)
+MOMENTUM_WIFI_MODULE_CHANGED(momentum_settings_smb_browser_changed, smb_browser)
+
+static void momentum_settings_wifi_module_add(
+    MomentumSettingsApp* app,
+    const char* label,
+    bool value,
+    VariableItemChangeCallback callback) {
+    VariableItem* item = variable_item_list_add(
+        app->variable_item_list, label, COUNT_OF(momentum_unlock_anim_values), callback, app);
+    uint8_t value_index = value ? 1U : 0U;
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, value_index ? "ON" : "OFF");
 }
 
 static void momentum_settings_time_format_changed(VariableItem* item) {
@@ -1425,6 +1455,20 @@ static void momentum_settings_show_page(
         variable_item_list_add(app->variable_item_list, "Interface", 1, NULL, app);
         variable_item_list_add(app->variable_item_list, "Protocols", 1, NULL, app);
         variable_item_list_add(app->variable_item_list, "Misc", 1, NULL, app);
+        variable_item_list_add(app->variable_item_list, "Wi-Fi Modules", 1, NULL, app);
+    } else if(page == MomentumSettingsPageWifiModules) {
+        variable_item_list_set_header(app->variable_item_list, "Wi-Fi Modules");
+        momentum_settings_wifi_module_add(
+            app, "Scanner", app->settings.wifi_scanner, momentum_settings_wifi_scanner_changed);
+        momentum_settings_wifi_module_add(
+            app,
+            "Probe log PCAP",
+            app->settings.wifi_probe_pcap,
+            momentum_settings_wifi_probe_pcap_changed);
+        momentum_settings_wifi_module_add(
+            app, "Wardriving", app->settings.wardriving, momentum_settings_wardriving_changed);
+        momentum_settings_wifi_module_add(
+            app, "SMB Browser", app->settings.smb_browser, momentum_settings_smb_browser_changed);
     } else if(page == MomentumSettingsPageInterface) {
         variable_item_list_set_header(app->variable_item_list, "Interface");
         variable_item_list_add(app->variable_item_list, "Graphics", 1, NULL, app);
@@ -1922,6 +1966,8 @@ static bool momentum_settings_back_event(void* context) {
         momentum_settings_show_page(app, MomentumSettingsPageRoot, 1);
     } else if(app->current_page == MomentumSettingsPageMisc) {
         momentum_settings_show_page(app, MomentumSettingsPageRoot, 2);
+    } else if(app->current_page == MomentumSettingsPageWifiModules) {
+        momentum_settings_show_page(app, MomentumSettingsPageRoot, 3);
     } else if(app->current_page == MomentumSettingsPageFrequencies) {
         momentum_settings_show_page(app, MomentumSettingsPageProtocols, 2);
     } else if(app->current_page == MomentumSettingsPageDolphin) {

@@ -174,6 +174,14 @@ static WlanApp* wlan_app_alloc(void) {
     app->attack_block_internet = false;
     app->attack_throttle = WlanAppThrottleOff;
 
+    app->smb = NULL;
+    app->smb_server_ip[0] = '\0';
+    app->smb_server_name[0] = '\0';
+    app->smb_user[0] = '\0';
+    app->smb_pass[0] = '\0';
+    app->smb_share[0] = '\0';
+    app->smb_path[0] = '\0';
+
     // Android TV remote: lazily allocated on first use (allocates PSRAM buffers
     // + a worker task with an internal-DRAM stack), freed in wlan_app_free.
     app->androidtv = NULL;
@@ -218,6 +226,7 @@ static void wlan_app_free(WlanApp* app) {
         wlan_cred_sniff_free(app->cred_sniff);
         app->cred_sniff = NULL;
     }
+    if(app->smb) wlan_smb_free(app->smb);
     if(app->androidtv) wlan_androidtv_free(app->androidtv);
     wlan_hal_finish_foreground_session();
 

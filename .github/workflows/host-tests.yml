@@ -23,3 +23,10 @@ jobs:
             tests/host/momentum_core_test.c lib/momentum/settings_core.c \
             -o /tmp/momentum_core_test -lm
           /tmp/momentum_core_test
+
+      - name: Wardriving NMEA parser
+        run: |
+          cc -std=c11 -Wall \
+            tests/host/wardriving_gps_test.c applications/main/wardriving/wardriving_gps.c \
+            -o /tmp/wardriving_gps_test
+          /tmp/wardriving_gps_test

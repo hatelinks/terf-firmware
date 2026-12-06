@@ -54,7 +54,7 @@ endif()
 idf_component_register(
     SRCS "app_main.c" "${ESP32_FAM_REGISTRY_C}"
     INCLUDE_DIRS "."
-    REQUIRES furi perf_probe furi_hal input notification gui locale storage loader desktop btshim wifi app_update fw_reboot momentum toolbox
+    REQUIRES furi perf_probe furi_hal input notification gui locale storage loader desktop btshim wifi app_update fw_reboot libsmb2 momentum toolbox
     LDFRAGMENTS "main.lf"
     # The welcome slideshow ships inside the firmware rather than as an SD
     # asset: a fresh card should show the intro without the user having to
@@ -101,6 +101,7 @@ if(NOT CMAKE_SCRIPT_MODE_FILE)
         idf::mjs
         idf::mquickjs
         idf::momentum
+        idf::libsmb2
         idf::mbedtls
     )
 

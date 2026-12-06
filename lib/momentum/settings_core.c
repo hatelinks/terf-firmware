@@ -55,6 +55,10 @@ const MomentumSettingsEntry momentum_settings_entries[] = {
     ENTRY_ENUM(browser_path_mode, BrowserPathModeCount, BrowserPathOff),
     ENTRY_BOOL(dark_mode, false),
     ENTRY_BOOL(file_naming_prefix_after, false),
+    ENTRY_BOOL(wifi_scanner, false),
+    ENTRY_BOOL(wifi_probe_pcap, false),
+    ENTRY_BOOL(wardriving, false),
+    ENTRY_BOOL(smb_browser, false),
 };
 
 const size_t momentum_settings_entry_count =

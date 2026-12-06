@@ -17,6 +17,8 @@
 #include "wlan_mitm_payloads.h"
 #include "wlan_evil_portal_templates.h"
 #include "wlan_webfs.h"
+#include "wlan_smb.h"
+#include <momentum/momentum.h>
 #include "wlan_androidtv.h"
 #include "views/wlan_lan_view.h"
 #include "views/wlan_androidtv_remote_view.h"
@@ -249,6 +251,20 @@ struct WlanApp {
     FuriString* text_buf;
 
     WlanNetcut* netcut;
+
+    // SMB browser (only shown when connected). smb is lazily allocated on
+    // first use and freed in wlan_app_free.
+    WlanSmb* smb;
+    char smb_server_ip[64];
+    char smb_server_name[WLAN_APP_HOSTNAME_MAX];
+    char smb_user[WLAN_SMB_USER_MAX];
+    char smb_pass[WLAN_SMB_PASS_MAX];
+    char smb_share[WLAN_SMB_SHARE_MAX];
+    char smb_path[WLAN_SMB_PATH_MAX];
+    char smb_dl_share[WLAN_SMB_SHARE_MAX];
+    char smb_dl_path[WLAN_SMB_PATH_MAX];
+    char smb_dl_name[WLAN_SMB_NAME_MAX];
+    bool smb_dl_is_dir;
 
     // Web-Filesystem: routes to the Web-FS info scene
     // after a successful connect. webfs_ssid/pw hold the Dedicated-AP config.

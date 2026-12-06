@@ -30,6 +30,8 @@ REQUIRED_DIRS = (
     "badbt",
     "ibutton",
     "macro",
+    "wardriving",
+    "wifi",
 )
 
 

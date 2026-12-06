@@ -74,7 +74,7 @@ and 25 of the 34 community apps.
 | subghz_remote | MERGED | DarkFlippers — [@gid9798](https://github.com/gid9798), [@xMasterX](https://github.com/xMasterX), MIT |
 | u2f | MERGED | OFW / Momentum CTAP2 |
 | **wardriving** | **MINE** | passive WiFi + BLE + Sub-GHz logger to PSRAM |
-| wlan_app | MERGED | **Sor3nt** — the WiFi suite: Evil Portal, Deauth, AirSnitch, Android TV, Probe Sniffer, SMB browser |
+| wlan_app | MERGED | **Sor3nt** — the WiFi suite: Evil Portal, Deauth, AirSnitch, Android TV, Probe Sniffer, SMB browser (optional module) |
 | wolf3d | MERGED | Wolf4SDL — Moritz Kroll / id Software, GPL |
 
 # 2. applications/settings (14)

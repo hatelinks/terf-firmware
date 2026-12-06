@@ -39,8 +39,10 @@ TERF є форком [Momentum T-Embed](https://github.com/ElicoftZ/Momuntum_Fli
 - **Без глушилок.** Глушилки Sub-GHz, ІЧ і nRF24 прибрано з прошивки та пакета для SD-карти.
   CI завершується помилкою, якщо в збірці з'являються рядки глушилок.
 - **Одна прошивка на чипі.** Без Dual Boot і OTA. Оновлення прошивається через USB.
-- **Прибрано:** Wardriving, SMB-оглядач, Streaming (AirPlay, Chromecast, DLNA), оновлення
-  прошивки через Wi-Fi та з SD-карти.
+- **Прибрано:** Streaming (AirPlay, Chromecast, DLNA), оновлення прошивки через Wi-Fi та з SD-карти.
+- **Необов'язкові Wi-Fi модулі, типово вимкнені.** Вмикаються в Momentum Settings > Wi-Fi Modules:
+  сканер, запис probe-запитів у PCAP, Wardriving (опційно з GPS NMEA на послідовному роз'ємі
+  GPIO43/44, 9600 бод) та SMB-оглядач для власних мережевих ресурсів.
 
 ## Розмітка флешу (16 МБ)
 

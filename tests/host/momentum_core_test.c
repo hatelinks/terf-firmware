@@ -37,6 +37,10 @@ static void test_defaults_and_sanitizing(void) {
     assert(settings.browser_path_mode == BrowserPathOff);
     assert(!settings.dark_mode);
     assert(!settings.file_naming_prefix_after);
+    assert(!settings.wifi_scanner);
+    assert(!settings.wifi_probe_pcap);
+    assert(!settings.wardriving);
+    assert(!settings.smb_browser);
 
     memset(settings.asset_pack, 'A', sizeof(settings.asset_pack));
     settings.anim_speed = 0;

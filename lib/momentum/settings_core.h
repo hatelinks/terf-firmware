@@ -79,6 +79,11 @@ typedef struct {
     BrowserPathMode browser_path_mode;
     bool dark_mode;
     bool file_naming_prefix_after;
+    /* Optional Wi-Fi modules, all off until switched on in Momentum settings. */
+    bool wifi_scanner;
+    bool wifi_probe_pcap;
+    bool wardriving;
+    bool smb_browser;
 } MomentumSettings;
 
 /* Every persisted setting is described once, in momentum_settings_entries.
@@ -111,7 +116,7 @@ typedef struct {
 /* Tripwire: adding a field to MomentumSettings without adding its table row
  * would leave it unsaved and invisible to change detection. Bump this only
  * together with the corresponding momentum_settings_entries row. */
-#define MOMENTUM_SETTINGS_ENTRY_COUNT 31
+#define MOMENTUM_SETTINGS_ENTRY_COUNT 35
 
 extern const MomentumSettingsEntry momentum_settings_entries[];
 extern const size_t momentum_settings_entry_count;

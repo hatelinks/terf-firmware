@@ -95,8 +95,8 @@ APPS = [
 ]
 
 # Only board: LilyGo T-Embed CC1101 (Plus). Removed on purpose: jammers
-# (illegal to own in Switzerland), Dual Boot, OTA, Wardriving, SMB, Streaming
-# and every other board.
+# (illegal to own in Switzerland), Dual Boot, OTA, Streaming and every other
+# board. Wardriving and the SMB browser are optional modules, off by default.
 APPS += [
     "momentum_app",
     # Wheel/back-key gestures: actions (home, lock, screenshot, power off)
@@ -106,6 +106,8 @@ APPS += [
     "button_probe",
     # Configurable macro controller (BLE HID or native USB HID).
     "macro_pad",
+    # Wi-Fi/BLE/Sub-GHz logger (optional module, off by default).
+    "wardriving",
     # FIDO U2F over USB HID (USB-OTG on the ESP32-S3).
     "u2f",
     # PMKID capture + probe-request menu app on the WiFi HAL.

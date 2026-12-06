@@ -221,6 +221,7 @@ void loader_menu_free_fap_icon(const Icon* icon) {
 static bool loader_menu_entry_hidden(const char* name) {
     if(!name) return false;
     if(momentum_settings.hide_bruce_js && strcmp(name, "Bruce JS") == 0) return true;
+    if(!momentum_settings.wardriving && strcmp(name, "Wardriving") == 0) return true;
     return false;
 }
 
@@ -293,6 +294,7 @@ static void loader_menu_find_add_app(
 
     for(size_t i = 0; i < FLIPPER_APPS_COUNT; i++) {
         if(furi_string_equal(line, FLIPPER_APPS[i].name)) {
+            if(loader_menu_entry_hidden(FLIPPER_APPS[i].name)) return;
             loader_menu_add_app_entry(
                 app, FLIPPER_APPS[i].name, FLIPPER_APPS[i].icon, FLIPPER_APPS[i].name, false, false);
             return;
@@ -318,6 +320,7 @@ static void loader_menu_find_add_app(
 
 static void loader_menu_build_default(LoaderMenuApp* app, size_t pinned) {
     for(size_t i = 0; i < FLIPPER_APPS_COUNT; i++) {
+        if(loader_menu_entry_hidden(FLIPPER_APPS[i].name)) continue;
         loader_menu_add_app_entry(
             app, FLIPPER_APPS[i].name, FLIPPER_APPS[i].icon, FLIPPER_APPS[i].name, false, false);
     }
@@ -388,6 +391,7 @@ static void loader_menu_build_menu(LoaderMenuApp* app, LoaderMenu* menu) {
          * like the app failing to build. */
         for(size_t i = 0; i < FLIPPER_APPS_COUNT; i++) {
             if(seen_internal[i]) continue;
+            if(loader_menu_entry_hidden(FLIPPER_APPS[i].name)) continue;
             loader_menu_add_app_entry(
                 app,
                 FLIPPER_APPS[i].name,

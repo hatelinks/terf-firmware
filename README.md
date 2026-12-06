@@ -37,8 +37,14 @@ Early development. Expect breaking changes. Back up the full flash before the fi
 - **No jammers.** Sub-GHz, IR and nRF24 jammers are removed from the firmware and the SD package.
   CI fails if jammer strings appear in a build.
 - **One firmware on the chip.** No Dual Boot, no OTA. Updates are flashed over USB.
-- **Removed:** Wardriving, SMB browser, Streaming (AirPlay, Chromecast, DLNA), Wi-Fi firmware and
-  SD updates.
+- **Removed:** Streaming (AirPlay, Chromecast, DLNA), Wi-Fi firmware and SD updates.
+- **Optional Wi-Fi modules, off by default.** Switch them on in Momentum Settings > Wi-Fi Modules:
+  - **Scanner:** channel survey, Wi-Fi status and signal history in the Wi-Fi app.
+  - **Probe log PCAP:** records probe requests to a `.pcap` file on the SD card.
+  - **Wardriving:** logs Wi-Fi networks, BLE and Sub-GHz activity to CSV. An optional NMEA GPS
+    receiver on the serial header (GPIO43/44, 9600 baud) adds latitude and longitude; without it
+    those columns stay empty.
+  - **SMB Browser:** browse and download files from your own SMB shares.
 
 ## Flash layout (16 MB)
 

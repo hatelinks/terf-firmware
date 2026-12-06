@@ -1,135 +1,174 @@
-name: Build Flipper ESP32 Variants
+name: Build
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
+    tags: ["v*"]
   pull_request:
-    branches: [main, master]
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    name: Build ${{ matrix.board.name }}
+    name: Build T-Embed CC1101
     runs-on: ubuntu-24.04
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      matrix:
-        board:
-          - name: lilygo_t_embed_cc1101
-            script_key: t_embed
-            build_dir: build_t_embed
-            artifact_name: flipper-lilygo-t-embed-cc1101
-            chip: esp32s3
-            flash_size: 16MB
+    # Pinned toolchain: the firmware builds with ESP-IDF 5.4.1 only.
+    container: espressif/idf:v5.4.1
+    defaults:
+      run:
+        shell: bash
+    env:
+      BUILD_DIR: build_t_embed
+      ESP_IDF_EXPORT_SCRIPT: /opt/esp/idf/export.sh
 
     steps:
-      - name: Checkout code
+      - name: Checkout
         uses: actions/checkout@v7
-        with:
-          submodules: recursive
 
-      - name: Clean stale sdkconfig
+      - name: System tools
         run: |
-          rm -f sdkconfig
-          rm -f ${{ matrix.board.build_dir }}/sdkconfig
+          apt-get update -qq
+          apt-get install -y -qq binutils unzip zip >/dev/null
 
-      - name: Install ESP-IDF system dependencies
+      - name: Python build dependencies
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            git wget flex bison gperf python3 python3-pip python3-venv \
-            cmake ninja-build ccache libffi-dev libssl-dev dfu-util \
-            libusb-1.0-0 libglib2.0-dev
-
-      - name: Cache ESP-IDF
-        uses: actions/cache@v6
-        id: idf-cache
-        with:
-          path: ~/esp/esp-idf
-          key: esp-idf-v5.4.1
-          restore-keys: esp-idf-v5.4.1
-
-      - name: Clone ESP-IDF v5.4.1
-        if: steps.idf-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/esp
-          git clone --branch v5.4.1 --depth 1 \
-            https://github.com/espressif/esp-idf.git ~/esp/esp-idf
-
-      - name: Cache ESP-IDF tools
-        uses: actions/cache@v6
-        id: idf-tools-cache
-        with:
-          path: ~/.espressif
-          key: esp-idf-tools-v5.4.1
-
-      - name: Install ESP-IDF tools
-        if: steps.idf-tools-cache.outputs.cache-hit != 'true'
-        run: |
-          ~/esp/esp-idf/install.sh all
-
-      - name: Install Python build dependencies
-        run: |
-          source ~/esp/esp-idf/export.sh
+          . "$ESP_IDF_EXPORT_SCRIPT"
           python -m pip install Pillow
 
-      - name: Verify ESP-IDF environment
+      - name: Check release tag matches firmware version
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
-          source ~/esp/esp-idf/export.sh
-          echo "IDF_PATH=$IDF_PATH"
-          idf.py --version
+          ver=$(sed -n 's/^#define FURI_ESP32_VERSION *"\(.*\)"/\1/p' components/toolbox/fw_version.h)
+          tag="${GITHUB_REF_NAME#v}"
+          echo "firmware ${ver}, tag ${tag}"
+          [ "${ver}" = "${tag}" ] || { echo "::error::Tag v${tag} does not match FURI_ESP32_VERSION ${ver}"; exit 1; }
 
       - name: Build
         run: |
-          source ~/esp/esp-idf/export.sh
-          bash ./build.sh --board ${{ matrix.board.script_key }} --build-only
+          rm -f sdkconfig
+          bash ./build.sh --board t_embed --build-only
 
-      - name: Package artifacts
+      - name: Check for jammer code
+        run: tools/check_no_jammer.sh "$BUILD_DIR/furi_esp32.bin" "$BUILD_DIR/furi_esp32.elf" sdcard.zip
+
+      - name: Size report
         run: |
-          BOARD="${{ matrix.board.name }}"
-          CHIP="${{ matrix.board.chip }}"
-          FLASH_SIZE="${{ matrix.board.flash_size }}"
-          BUILD="${{ matrix.board.build_dir }}"
-          STAGE="artifact_staging"
+          . "$ESP_IDF_EXPORT_SCRIPT"
+          tools/size_report.sh "$BUILD_DIR" partitions.csv | tee size-report.md >> "$GITHUB_STEP_SUMMARY"
 
-          # Clean flat staging directory — what users actually unzip
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE/bootloader" "$STAGE/partition_table"
+      - name: Package
+        run: |
+          . "$ESP_IDF_EXPORT_SCRIPT"
+          ver=$(sed -n 's/^#define FURI_ESP32_VERSION *"\(.*\)"/\1/p' components/toolbox/fw_version.h)
+          OUT=dist
+          rm -rf "$OUT"
+          mkdir -p "$OUT/bootloader" "$OUT/partition_table"
+          cp "$BUILD_DIR/furi_esp32.bin" "$BUILD_DIR/furi_esp32.elf" "$BUILD_DIR/furi_esp32.map" "$OUT/"
+          cp "$BUILD_DIR/bootloader/bootloader.bin" "$OUT/bootloader/"
+          cp "$BUILD_DIR/partition_table/partition-table.bin" "$OUT/partition_table/"
+          cp "$BUILD_DIR/flash_args" "$OUT/flash_args.txt"
+          cp size-report.md "$OUT/"
+          # One image from 0x0 for the web flasher and for a single esptool write.
+          python -m esptool --chip esp32s3 merge_bin \
+            -o "$OUT/terf-firmware-${ver}-merged.bin" \
+            --flash_mode dio --flash_freq 80m --flash_size 16MB \
+            0x0 "$OUT/bootloader/bootloader.bin" \
+            0x8000 "$OUT/partition_table/partition-table.bin" \
+            0x10000 "$OUT/furi_esp32.bin"
+          sed -e "s/__BOARD_NAME__/lilygo_t_embed_cc1101/g" -e "s/__CHIP__/esp32s3/g" -e "s/__FLASH_SIZE__/16MB/g" \
+            tools/flash_linux.sh > "$OUT/flash_linux.sh"
+          chmod +x "$OUT/flash_linux.sh"
+          sed -e "s/__BOARD_NAME__/lilygo_t_embed_cc1101/g" -e "s/__CHIP__/esp32s3/g" -e "s/__FLASH_SIZE__/16MB/g" \
+            tools/flash_windows.bat > "$OUT/flash_windows.bat"
+          (cd "$OUT" && find . -type f ! -name SHA256SUMS | sort | xargs sha256sum > SHA256SUMS)
+          echo "VERSION=${ver}" >> "$GITHUB_ENV"
+          ls -lR "$OUT"
 
-          # Firmware binaries
-          cp "$BUILD/furi_esp32.bin"                          "$STAGE/furi_esp32.bin"
-          cp "$BUILD/bootloader/bootloader.bin"               "$STAGE/bootloader/bootloader.bin"
-          cp "$BUILD/partition_table/partition-table.bin"     "$STAGE/partition_table/partition-table.bin"
-
-          # ESP-IDF flash-args file (contains verified offsets and flash params)
-          if [ -f "$BUILD/flash_project_args" ]; then
-            cp "$BUILD/flash_project_args" "$STAGE/flash_args.txt"
-          fi
-
-          # Generate board-specific flash scripts by substituting template placeholders
-          sed \
-            -e "s/__BOARD_NAME__/${BOARD}/g" \
-            -e "s/__CHIP__/${CHIP}/g"         \
-            -e "s/__FLASH_SIZE__/${FLASH_SIZE}/g" \
-            tools/flash_linux.sh > "$STAGE/flash_linux.sh"
-          chmod +x "$STAGE/flash_linux.sh"
-
-          sed \
-            -e "s/__BOARD_NAME__/${BOARD}/g" \
-            -e "s/__CHIP__/${CHIP}/g"         \
-            -e "s/__FLASH_SIZE__/${FLASH_SIZE}/g" \
-            tools/flash_windows.bat > "$STAGE/flash_windows.bat"
-
-          echo ""
-          echo "=== Staged artifact contents ==="
-          ls -lh "$STAGE" "$STAGE/bootloader" "$STAGE/partition_table"
-
-      - name: Upload artifacts
+      - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.board.artifact_name }}
-          # Upload from the flat staging dir so the zip has no extra path prefix.
-          # Users unzip and immediately run flash_linux.sh or flash_windows.bat.
-          path: artifact_staging/
+          name: terf-firmware-${{ env.VERSION }}-${{ github.sha }}
+          path: dist/
           retention-days: 30
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download build
+        uses: actions/download-artifact@v8
+        with:
+          pattern: terf-firmware-*
+          path: dist
+          merge-multiple: true
+
+      - name: Zip package
+        run: |
+          cd dist
+          zip -r "../terf-firmware-${GITHUB_REF_NAME}.zip" .
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v3
+        with:
+          files: |
+            terf-firmware-${{ github.ref_name }}.zip
+            dist/*-merged.bin
+            dist/furi_esp32.bin
+            dist/furi_esp32.elf
+            dist/SHA256SUMS
+          generate_release_notes: true
+
+  pages:
+    name: Web flasher
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Download build
+        uses: actions/download-artifact@v8
+        with:
+          pattern: terf-firmware-*
+          path: dist
+          merge-multiple: true
+
+      - name: Assemble site
+        run: |
+          ver="${GITHUB_REF_NAME#v}"
+          mkdir -p site/firmware
+          cp web/index.html site/
+          cp dist/*-merged.bin site/firmware/terf-firmware-merged.bin
+          sed -e "s/__VERSION__/${ver}/g" web/manifest.json > site/manifest.json
+          ls -lR site
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload site
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@v5

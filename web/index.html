@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TERF firmware web flasher</title>
+  <script type="module" src="https://unpkg.com/esp-web-tools@10.5.2/dist/web/install-button.js?module"></script>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      max-width: 42rem;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      line-height: 1.5;
+    }
+    h1 { margin-bottom: 0.25rem; }
+    .muted { opacity: 0.7; margin-top: 0; }
+    ol li { margin-bottom: 0.5rem; }
+    code { font-size: 0.95em; }
+    .box { border: 1px solid #8884; border-radius: 8px; padding: 1rem; margin: 1.5rem 0; }
+  </style>
+</head>
+<body>
+  <h1>TERF firmware</h1>
+  <p class="muted">Furi OS firmware for the LilyGo T-Embed CC1101 Plus.</p>
+
+  <div class="box">
+    <esp-web-install-button manifest="manifest.json">
+      <span slot="unsupported">This browser cannot flash devices. Use Chrome or Edge on a desktop computer.</span>
+      <span slot="not-allowed">Open this page over HTTPS to flash.</span>
+    </esp-web-install-button>
+  </div>
+
+  <h2>Before you flash</h2>
+  <ol>
+    <li>Back up the current firmware first:
+      <code>esptool.py --chip esp32s3 read_flash 0 0x1000000 backup.bin</code>.
+      Writing <code>backup.bin</code> back at <code>0x0</code> restores the old firmware.</li>
+    <li>Copy everything from the SD card to a computer.</li>
+  </ol>
+
+  <h2>Flash</h2>
+  <ol>
+    <li>Connect the T-Embed over USB-C.</li>
+    <li>If the port does not appear: hold the wheel (BOOT), press and release RST, then release the wheel.</li>
+    <li>Click <b>Connect</b>, pick the port, choose <b>Install</b>. Erasing the flash is recommended for the first install.</li>
+    <li>After flashing, press RST once.</li>
+  </ol>
+
+  <p class="muted">Only for your own device. This firmware ships without jammers.
+    Source and releases: <a href="https://github.com/hatelinks/terf-firmware">github.com/hatelinks/terf-firmware</a>.</p>
+</body>
+</html>

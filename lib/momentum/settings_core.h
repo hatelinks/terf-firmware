@@ -47,12 +47,7 @@ typedef struct {
     char asset_pack[ASSET_PACKS_NAME_LEN];
     uint32_t anim_speed;
     int32_t cycle_anims;
-    /* Hide the Dual Boot entry from the main menu. Off by default: the app
-     * is how you reach the other firmware, so hiding it is a deliberate
-     * choice, not something to inherit silently. */
-    bool hide_dualboot;
-    /* Hide the Bruce JS entry from the main menu. ON by default (opposite of
-     * hide_dualboot): the user wants it out of the way until they explicitly
+    /* Hide the Bruce JS entry from the main menu. ON by default: the user wants it out of the way until they explicitly
      * turn this off in Momentum settings to reveal it, rather than visible
      * by default with an opt-in to hide. */
     bool hide_bruce_js;

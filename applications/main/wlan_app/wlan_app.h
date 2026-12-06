@@ -16,10 +16,7 @@
 #include "wlan_handshake_settings.h"
 #include "wlan_mitm_payloads.h"
 #include "wlan_evil_portal_templates.h"
-#include "wlan_sd_update.h"
-#include "wlan_fw_update.h"
 #include "wlan_webfs.h"
-#include "wlan_smb.h"
 #include "wlan_androidtv.h"
 #include "views/wlan_lan_view.h"
 #include "views/wlan_androidtv_remote_view.h"
@@ -33,8 +30,6 @@
 #include "views/wlan_evil_portal_view.h"
 #include "views/wlan_evil_portal_captured_view.h"
 #include "views/wlan_live_creds_view.h"
-#include "views/wlan_sd_update_view.h"
-#include "views/wlan_fw_update_view.h"
 
 #define WLAN_APP_TAG "WlanApp"
 #define WLAN_APP_MAX_APS 64
@@ -62,8 +57,6 @@ typedef enum {
     WlanAppViewEvilPortal,
     WlanAppViewEvilPortalCaptured,
     WlanAppViewLiveCreds,
-    WlanAppViewSdUpdate,
-    WlanAppViewFwUpdate,
     WlanAppViewAndroidTvRemote,
     WlanAppViewProbeSniff,
 } WlanAppView;
@@ -257,20 +250,7 @@ struct WlanApp {
 
     WlanNetcut* netcut;
 
-    // SD-Content-Update (lädt sdcard.zip und entpackt es auf /ext). Worker +
-    // View werden von der kombinierten Update-Scene (scene_fw_update) als
-    // zweite Phase genutzt.
-    WlanSdUpdate* sd_update;
-    View* view_sd_update;
-
-    // Kombiniertes Update (Firmware + SD): true sobald der User "Update" gewählt
-    // hat; scene_ssid_connect routet nach erfolgreichem Connect zur Update-Scene.
-    // Wird in scene_fw_update konsumiert.
-    bool fw_update_flow;
-    WlanFwUpdate* fw_update;
-    View* view_fw_update;
-
-    // Web-Filesystem: like fw_update_flow, but routes to the Web-FS info scene
+    // Web-Filesystem: routes to the Web-FS info scene
     // after a successful connect. webfs_ssid/pw hold the Dedicated-AP config.
     bool webfs_flow;
     char webfs_ssid[WLAN_WEBFS_SSID_MAX + 1];
@@ -283,20 +263,6 @@ struct WlanApp {
     char safe_portal_ssid[WLAN_WEBFS_SSID_MAX + 1];
     char safe_portal_page[WLAN_SAFE_PORTAL_PAGE_MAX + 1];
 
-    // SMB Browser (only shown when connected). smb is lazily allocated on
-    // first use and freed in wlan_app_free.
-    WlanSmb* smb;
-    char smb_server_ip[64];                 // selected server ("a.b.c.d")
-    char smb_server_name[WLAN_APP_HOSTNAME_MAX]; // NetBIOS/host label
-    char smb_user[WLAN_SMB_USER_MAX];
-    char smb_pass[WLAN_SMB_PASS_MAX];
-    char smb_share[WLAN_SMB_SHARE_MAX];     // current share, "" = share list level
-    char smb_path[WLAN_SMB_PATH_MAX];       // current path within the share
-    // Pending download target (set from the browser's long-OK menu).
-    char smb_dl_share[WLAN_SMB_SHARE_MAX];
-    char smb_dl_path[WLAN_SMB_PATH_MAX];
-    char smb_dl_name[WLAN_SMB_NAME_MAX];
-    bool smb_dl_is_dir;
 
     // Android TV remote (only shown when connected). androidtv is lazily
     // allocated on first use and freed in wlan_app_free.

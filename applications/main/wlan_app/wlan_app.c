@@ -120,14 +120,6 @@ static WlanApp* wlan_app_alloc(void) {
     app->view_live_creds = wlan_live_creds_view_get_view(app->live_creds_view_obj);
     view_dispatcher_add_view(app->view_dispatcher, WlanAppViewLiveCreds, app->view_live_creds);
 
-    app->view_sd_update = wlan_sd_update_view_alloc();
-    view_set_context(app->view_sd_update, app->view_dispatcher);
-    view_dispatcher_add_view(app->view_dispatcher, WlanAppViewSdUpdate, app->view_sd_update);
-
-    app->view_fw_update = wlan_fw_update_view_alloc();
-    view_set_context(app->view_fw_update, app->view_dispatcher);
-    view_dispatcher_add_view(app->view_dispatcher, WlanAppViewFwUpdate, app->view_fw_update);
-
     app->view_androidtv_remote = wlan_androidtv_remote_view_alloc();
     view_dispatcher_add_view(
         app->view_dispatcher, WlanAppViewAndroidTvRemote, app->view_androidtv_remote);
@@ -182,22 +174,6 @@ static WlanApp* wlan_app_alloc(void) {
     app->attack_block_internet = false;
     app->attack_throttle = WlanAppThrottleOff;
 
-    app->sd_update = wlan_sd_update_alloc();
-    app->fw_update = wlan_fw_update_alloc();
-    // FW-Marker /ext/.fw_version auf die laufende Version (FURI_ESP32_VERSION)
-    // ziehen — schreibt nur, wenn er fehlt oder abweicht.
-    wlan_fw_update_sync_marker();
-
-    // SMB Browser: lazily allocated on first use (allocates PSRAM buffers +
-    // a worker task), freed in wlan_app_free.
-    app->smb = NULL;
-    app->smb_server_ip[0] = '\0';
-    app->smb_server_name[0] = '\0';
-    app->smb_user[0] = '\0';
-    app->smb_pass[0] = '\0';
-    app->smb_share[0] = '\0';
-    app->smb_path[0] = '\0';
-
     // Android TV remote: lazily allocated on first use (allocates PSRAM buffers
     // + a worker task with an internal-DRAM stack), freed in wlan_app_free.
     app->androidtv = NULL;
@@ -242,12 +218,6 @@ static void wlan_app_free(WlanApp* app) {
         wlan_cred_sniff_free(app->cred_sniff);
         app->cred_sniff = NULL;
     }
-    if(app->sd_update) {
-        wlan_sd_update_free(app->sd_update);
-        app->sd_update = NULL;
-    }
-    if(app->fw_update) wlan_fw_update_free(app->fw_update);
-    if(app->smb) wlan_smb_free(app->smb);
     if(app->androidtv) wlan_androidtv_free(app->androidtv);
     wlan_hal_finish_foreground_session();
 
@@ -268,8 +238,6 @@ static void wlan_app_free(WlanApp* app) {
     view_dispatcher_remove_view(app->view_dispatcher, WlanAppViewEvilPortal);
     view_dispatcher_remove_view(app->view_dispatcher, WlanAppViewEvilPortalCaptured);
     view_dispatcher_remove_view(app->view_dispatcher, WlanAppViewLiveCreds);
-    view_dispatcher_remove_view(app->view_dispatcher, WlanAppViewSdUpdate);
-    view_dispatcher_remove_view(app->view_dispatcher, WlanAppViewFwUpdate);
     view_dispatcher_remove_view(app->view_dispatcher, WlanAppViewAndroidTvRemote);
 
     submenu_free(app->submenu);
@@ -289,8 +257,6 @@ static void wlan_app_free(WlanApp* app) {
     wlan_evil_portal_view_free(app->evil_portal_view_obj);
     wlan_evil_portal_captured_view_free(app->evil_portal_captured_view_obj);
     wlan_live_creds_view_free(app->live_creds_view_obj);
-    wlan_sd_update_view_free(app->view_sd_update);
-    wlan_fw_update_view_free(app->view_fw_update);
     wlan_androidtv_remote_view_free(app->view_androidtv_remote);
 
     scene_manager_free(app->scene_manager);
@@ -318,16 +284,6 @@ int32_t wlan_app(void* args) {
             scene_manager_next_scene(app->scene_manager, WlanAppSceneWebFsInfo);
         } else {
             scene_manager_next_scene(app->scene_manager, WlanAppSceneWebFsMenu);
-        }
-    } else if(arg && strcmp(arg, "update") == 0) {
-        // "Update Firmware" aus dem Settings-Menü: kombiniertes Update (FW + SD)
-        // direkt öffnen. Bereits verbunden → direkt zur Update-Scene, sonst erst
-        // Connect-Flow (fw_update_flow routet nach Erfolg zur Update-Scene).
-        app->fw_update_flow = true;
-        if(wlan_hal_is_connected()) {
-            scene_manager_next_scene(app->scene_manager, WlanAppSceneFwUpdate);
-        } else {
-            scene_manager_next_scene(app->scene_manager, WlanAppSceneConnect);
         }
     } else if(arg && strcmp(arg, "handshake") == 0) {
         // Deep link (e.g. from the Marauder menu app) straight into channel-mode

@@ -291,7 +291,7 @@ static void bruce_js_fb_draw_wrapped(
  * js_subghz (the OTHER JS engine's SubGHz module) -- not recompiled here,
  * just called, so this can never collide the way js_math did in Phase 1.
  *
- * ROOT CAUSE of the crash this session hit twice before finding this: the
+ * Root cause of an earlier crash: the
  * global SubGHz device registry needs subghz_devices_init() called before
  * ANY subghz_devices_*()/radio_device_loader_*() use, and subghz_devices_
  * deinit() after -- js_subghz_create()/_destroy() in js_subghz.c do exactly
@@ -2091,15 +2091,12 @@ static bool bruce_js_browse_files(FuriPubSub* input_events, char* line, size_t l
  * explicitly as not matching Bruce's UX. This is the equivalent: scans via
  * wlan_hal_scan(), shows a Bruce-styled list (reusing bruce_js_list_run(),
  * same as every other list in this app), and for a network with an
- * already-saved password (wlan_password_read() -- the same per-SSID
- * convention applications/main/streaming/scenes/scene_wifi_connect.c uses),
+ * already-saved password (wlan_password_read(), the per-SSID convention),
  * connects and polls for success, calling wifi_mark_connected() on success
- * (the exact call that scene makes, so the connection stays sticky/global
- * after this app exits) -- mirroring that scene's whole connect-and-poll
- * pattern rather than inventing a new one.
+ * (so the connection stays sticky/global after this app exits) -- the same
+ * connect-and-poll pattern rather than inventing a new one.
  *
- * Scope limit, matching this session's "implement only what's actually
- * needed" precedent used throughout: a network with NO saved password shows
+ * Scope limit: a network with NO saved password shows
  * a message asking the user to connect it via Flipper's WiFi settings once
  * first, rather than a crash or a silent no-op. Real Bruce's own
  * wifiConnectMenu() has an on-screen password keyboard via its own

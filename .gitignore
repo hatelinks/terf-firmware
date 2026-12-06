@@ -5,6 +5,7 @@ build_s3/
 .cache/
 .idea/
 __pycache__/
+sdkconfig
 sdkconfig.old
 .DS_Store
 build_waveshare_c6/
@@ -58,7 +59,6 @@ releases/
 # Root SD payload zips (sdcard.zip, "sdcard (2).zip")
 /sdcard*.zip
 # Generated / variant sdkconfigs (real defaults stay tracked)
-sdkconfig.generated_by_claude_*
 sdkconfig.variant_*
 # Local migration bookkeeping
 migration_*audit.json

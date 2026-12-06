@@ -51,7 +51,6 @@ typedef enum {
     MarauderMainIndexBleScan, /* launches "BLE Detector" */
     MarauderMainIndexBleSpam, /* launches "Bluetooth" (this port's BLE Spam
                                   app's registered menu name) */
-    MarauderMainIndexWardriving, /* launches "Wardriving" */
     MarauderMainIndexAbout,
 } MarauderMainIndex;
 
@@ -85,9 +84,6 @@ void marauder_scene_main_on_enter(void* context) {
         marauder_scene_main_submenu_cb, app);
     submenu_add_item(
         app->submenu, "BLE Spam", MarauderMainIndexBleSpam,
-        marauder_scene_main_submenu_cb, app);
-    submenu_add_item(
-        app->submenu, "Wardriving", MarauderMainIndexWardriving,
         marauder_scene_main_submenu_cb, app);
     submenu_add_item(
         app->submenu, "About / Credits", MarauderMainIndexAbout,
@@ -182,9 +178,6 @@ bool marauder_scene_main_on_event(void* context, SceneManagerEvent event) {
             break;
         case MarauderMainIndexBleSpam:
             marauder_launch(app, "Bluetooth", NULL);
-            break;
-        case MarauderMainIndexWardriving:
-            marauder_launch(app, "Wardriving", NULL);
             break;
         case MarauderMainIndexAbout:
             scene_manager_next_scene(app->scene_manager, MarauderSceneAbout);

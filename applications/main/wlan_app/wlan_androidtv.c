@@ -33,9 +33,9 @@
 // The worker stack MUST be internal DRAM: it runs concurrently with WiFi,
 // which briefly disables the flash cache for internal ops. A PSRAM stack would
 // be unreachable during those windows -> "Cache disabled but cached memory
-// region accessed" panic. Same reasoning as wlan_smb / wlan_hal. mbedTLS's own
+// region accessed" panic. Same reasoning as wlan_hal. mbedTLS's own
 // heap buffers go to PSRAM (CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC) — that path is
-// proven over WiFi by the HTTPS firmware-update client. TLS handshake needs
+// proven over WiFi by other HTTPS clients. TLS handshake needs
 // ~8K stack (see the FW worker at 8192); RSA-2048 keygen adds headroom.
 #define ATV_WORKER_STACK 20480
 #define ATV_MSG_MAX 1024 // framed protobuf message body cap (messages are tiny)

@@ -1,5 +1,4 @@
 #include "loader.h"
-#include <launcher_bridge.h>
 #include <momentum/settings.h>
 #include "loader_i.h"
 #include <applications.h>
@@ -464,8 +463,8 @@ static bool loader_do_is_locked(Loader* loader) {
     return loader->app.thread != NULL;
 }
 
-/** True for the Dual Boot app by menu name or by .fap path, since it can be
- * reached either way. */
+/** True for a Dual Boot app by menu name or by .fap path. This firmware has
+ * no secondary app slot, so a dualboot.fap left on an SD card must never run. */
 static bool loader_name_is_dualboot(const char* name) {
     if(!name) return false;
     if(strcmp(name, "Dual Boot") == 0) return true;
@@ -498,24 +497,12 @@ static LoaderMessageLoaderStatusResult loader_do_start_by_name(
             break;
         }
 
-        /* Hiding Dual Boot has to mean unreachable, not merely absent from
-         * the menu: it is still on the card as a .fap and still launchable by
-         * name or path from the file browser, a favourite, an RPC call or a
-         * saved menu. One OK press reboots the board into another firmware,
-         * so for a public build the menu filter alone is not enough. This is
-         * the single choke point every launch goes through. */
-        if(strcmp(name, "Return to Launcher") == 0) {
-            esp_err_t err = launcher_bridge_return();
-            status.value = LoaderStatusErrorUnknownApp;
-            if(error_message) furi_string_printf(error_message, "Launcher return failed: %s", esp_err_to_name(err));
-            break;
-        }
-
-        if((momentum_settings.hide_dualboot || launcher_bridge_is_hosted()) &&
-           loader_name_is_dualboot(name)) {
+        /* Single place every launch goes through (menu, file browser,
+         * favourites, RPC), so a leftover dualboot.fap is blocked everywhere. */
+        if(loader_name_is_dualboot(name)) {
             status.value = LoaderStatusErrorUnknownApp;
             if(error_message) {
-                furi_string_set(error_message, "Dual Boot disabled; use Return to Launcher");
+                furi_string_set(error_message, "Dual Boot is not supported");
             }
             FURI_LOG_W(TAG, "blocked hidden app: %s", name);
             break;

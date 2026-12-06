@@ -24,7 +24,7 @@
 #include "helpers/qflipper_bridge.h"
 #include <furi_hal_usb_tinyusb_composite.h>
 #include "helpers/qflipper_usj_cmd.h"
-#include <fw_ota/fw_ota.h>
+#include <fw_reboot/fw_reboot.h>
 
 #include "furi_hal_power.h"
 
@@ -918,7 +918,7 @@ int32_t desktop_srv(void* p) {
      * Prompt, jeder Host-Zugriff liess das Geraet vom USB verschwinden). Die
      * Verzoegerung liegt weit unter dem 5-Minuten-Timeout von qT-Embed.
      * Boot-Default bleibt USB-Serial-JTAG (esptool-Flashen ohne BOOT+RESET). */
-    if(fw_ota_take_resume_qflipper()) {
+    if(fw_reboot_take_resume_qflipper()) {
         FURI_LOG_I(TAG, "qFlipper resume requested, starting bridge in %u ms", (unsigned)QFLIPPER_RESUME_DELAY_MS);
         furi_timer_start(desktop->qflipper_resume_timer, furi_ms_to_ticks(QFLIPPER_RESUME_DELAY_MS));
     }

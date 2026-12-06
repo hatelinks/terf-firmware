@@ -12,7 +12,7 @@ set(ESP32_FAM_REGISTRY_C "${ESP32_FAM_GENERATED_DIR}/applications.c")
 set(ESP32_FAM_PORTED_CMAKE "${ESP32_FAM_GENERATED_DIR}/ported_apps.cmake")
 
 if(NOT DEFINED FLIPPER_BOARD)
-    set(FLIPPER_BOARD "waveshare_c6_1.9")
+    set(FLIPPER_BOARD "lilygo_t_embed_cc1101")
 endif()
 
 if(NOT CMAKE_BUILD_EARLY_EXPANSION AND
@@ -54,7 +54,7 @@ endif()
 idf_component_register(
     SRCS "app_main.c" "${ESP32_FAM_REGISTRY_C}"
     INCLUDE_DIRS "."
-    REQUIRES furi furi_hal input notification gui locale storage loader desktop btshim wifi app_update fw_ota libsmb2 momentum toolbox
+    REQUIRES furi furi_hal input notification gui locale storage loader desktop btshim wifi app_update fw_reboot momentum toolbox
     LDFRAGMENTS "main.lf"
     # The welcome slideshow ships inside the firmware rather than as an SD
     # asset: a fresh card should show the intro without the user having to
@@ -69,8 +69,7 @@ if(NOT CMAKE_SCRIPT_MODE_FILE)
 
     set(ESP32_FAM_PORTED_COMPONENT_LIBS
         idf::app_update
-        idf::fw_ota
-        idf::multiboot
+        idf::fw_reboot
         idf::archive
         idf::assets
         idf::ble_hid
@@ -102,7 +101,6 @@ if(NOT CMAKE_SCRIPT_MODE_FILE)
         idf::mjs
         idf::mquickjs
         idf::momentum
-        idf::libsmb2
         idf::mbedtls
     )
 
@@ -134,13 +132,4 @@ if(NOT CMAKE_SCRIPT_MODE_FILE)
         )
         target_sources(${COMPONENT_LIB} PRIVATE $<TARGET_OBJECTS:${esp32_fam_target}>)
     endforeach()
-
-    # The Streaming app bundles former-FAP media modules (airplay_raop,
-    # dlna_render, cast_client, ...) that were built with relaxed warnings as
-    # FAPs. Their harmless snprintf format-truncation diagnostics stay
-    # non-fatal here instead of tripping -Werror.
-    if(TARGET esp32_fam_app_streaming)
-        target_compile_options(esp32_fam_app_streaming PRIVATE
-            -Wno-error=format-truncation -Wno-error=format-overflow)
-    endif()
 endif()

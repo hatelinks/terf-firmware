@@ -7,24 +7,17 @@
 CONFIG_ESPTOOLPY_FLASHSIZE_16MB=y
 CONFIG_ESPTOOLPY_FLASHSIZE="16MB"
 
-# Dual Boot 2.0 (dynamic multiboot pool) partition table for the 16 MB flash.
-# See partitions_multiboot_16mb.csv and components/multiboot/layout.c (the
-# recovery bootloader in bootloader_components/multiboot_recovery/ memcmp's
-# its own hardcoded system_entries[] against whatever table is live, so this
-# filename and CONFIG_MOMENTUM_MULTIBOOT below must both stay set together --
-# either alone leaves Dual Boot install/boot/remove failing with
-# "No free slot / flash space" for every single firmware, not a specific one.
-# Found 2026-09-17: this had drifted to plain partitions_ota_16mb.csv with
-# CONFIG_MOMENTUM_MULTIBOOT unset, silently breaking Dual Boot entirely --
-# both are pinned here now so a future `idf.py reconfigure` (or a wiped
-# sdkconfig, see [[build-and-flash-gotchas]]) restores the working pair
-# instead of quietly regressing it again, the same way the factory-reset
-# escape hatch regressed once already (see the CONFIG_BOOTLOADER_FACTORY_RESET
-# block below).
+# Single-firmware flash layout: one 8 MB app partition, data and coredump.
+# No Dual Boot and no OTA, see partitions.csv.
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_multiboot_16mb.csv"
-CONFIG_PARTITION_TABLE_FILENAME="partitions_multiboot_16mb.csv"
-CONFIG_MOMENTUM_MULTIBOOT=y
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
+CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
+
+# Crash dumps go to the coredump partition in ELF format. Decode them with the
+# matching furi_esp32.elf from CI: idf.py coredump-info (or esp-coredump).
+CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
+CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
+CONFIG_ESP_COREDUMP_CHECKSUM_SHA256=y
 
 # ESP32-S3 is dual-core Xtensa — keep unicore for Furi compatibility
 CONFIG_FREERTOS_UNICORE=y
@@ -47,10 +40,9 @@ CONFIG_BT_NIMBLE_MEM_ALLOC_MODE_EXTERNAL=y
 # CONFIG_ESP_PHY_CALIBRATION_AND_DATA_STORAGE is not set
 
 # Same class of bug as the PHY-cal store above: the WiFi NVS store issues
-# flash-writes at runtime that stall the shared flash/PSRAM MSPI cache. The SMB
-# browser runs long libsmb2 crypto (NTLMSSP) out of flash/PSRAM; a WiFi NVS
-# flash-write in that window panics it ("Cache disabled but cached memory region
-# accessed", crash in NTOWFv2). Disabling the WiFi NVS store removes the last
+# flash-writes at runtime that stall the shared flash/PSRAM MSPI cache, which
+# panics long crypto code running from flash/PSRAM ("Cache disabled but cached
+# memory region accessed"). Disabling the WiFi NVS store removes the last
 # runtime flash-writer (app settings already go to SD via saved_struct). WiFi
 # still works; it just re-reads config each boot instead of caching it in NVS.
 # CONFIG_ESP_WIFI_NVS_ENABLED is not set
@@ -122,34 +114,6 @@ CONFIG_LWIP_MAX_SOCKETS=16
 CONFIG_LWIP_IP_FORWARD=y
 CONFIG_LWIP_IPV4_NAPT=y
 CONFIG_LWIP_L2_TO_L3_COPY=y
-
-# Hardware escape hatch: hold the side/Back key (IO06, active low) for 3 s while
-# the board starts and the BOOTLOADER erases otadata, so the board comes up on
-# `factory` -- this firmware. It runs before any app code, so it recovers a board
-# whose ota_0 firmware hangs, crashes, or has no way back of its own.
-#
-# This was configured and hardware-verified on 2026-08-17 and then LOST -- it was
-# never committed, and a later revert took it out of the tree. The symptom is
-# silent: the key does nothing and the board just boots whatever otadata says.
-#
-# IO00 cannot be used: it is the ESP32-S3 download-mode strapping pin, so holding
-# it at reset drops the chip into the serial bootloader. IO06 is not a strapping
-# pin (those are 0/3/45/46).
-#
-# BOOTLOADER_DATA_FACTORY_RESET defaults to "nvs" and is a STRING, not a bool --
-# left alone it would wipe settings and BT bonds on every escape-hatch press. Only
-# otadata should be cleared, so it is forced empty.
-CONFIG_BOOTLOADER_FACTORY_RESET=y
-CONFIG_BOOTLOADER_NUM_PIN_FACTORY_RESET=6
-CONFIG_BOOTLOADER_FACTORY_RESET_PIN_LOW=y
-CONFIG_BOOTLOADER_OTA_DATA_ERASE=y
-CONFIG_BOOTLOADER_DATA_FACTORY_RESET=""
-CONFIG_BOOTLOADER_HOLD_TIME_GPIO=3
-
-# Dual Recovery 2.0 trial boots. Selecting an OTA image marks it NEW; its first
-# reset/crash while still pending automatically aborts that image and returns
-# to the protected factory partition. Third-party firmware needs no changes.
-CONFIG_BOOTLOADER_APP_ROLLBACK_ENABLE=y
 
 # --- WiFi internal-DRAM footprint (Hotspot Arcade / SoftAP) ---
 # esp_wifi_init needs CONTIGUOUS INTERNAL DRAM for its esf_buf pool, which

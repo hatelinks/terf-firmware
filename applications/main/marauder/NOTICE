@@ -8,7 +8,7 @@ actual upstream license text, kept there because that app contains real
 ported code -- see below).
 
 What this app actually is: a menu that gathers this firmware's own,
-independently-implemented WiFi/BLE apps (WiFi, Wardriving, BLE Detector,
+independently-implemented WiFi/BLE apps (WiFi, BLE Detector,
 BLE Spam) under one Marauder-branded entry point, plus two features this
 port didn't have that ESP32Marauder is known for:
 

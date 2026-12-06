@@ -1,10 +1,6 @@
-# Target: ESP32-C6 (RISC-V, for Waveshare ESP32-C6-LCD-1.9)
-CONFIG_IDF_TARGET="esp32c6"
-CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
-CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
-CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions_singleapp_large.csv"
-CONFIG_PARTITION_TABLE_FILENAME="partitions_singleapp_large.csv"
+# Common defaults. Board-specific values for the T-Embed CC1101 (ESP32-S3)
+# are in sdkconfig.defaults.esp32s3, which ESP-IDF merges on top of this file.
+CONFIG_IDF_TARGET="esp32s3"
 
 # Bluetooth Low Energy for Bad USB BLE HID
 CONFIG_BT_ENABLED=y
@@ -64,10 +60,10 @@ CONFIG_FATFS_MAX_LFN=255
 # NFC needs 3DES (felica, mf_ultralight)
 CONFIG_MBEDTLS_DES_C=y
 
-# WiFi "Update SD": HTTPS-Download ohne Server-Zertifikatsprüfung erlauben
+# HTTPS clients may skip server certificate checks (no CA bundle is shipped).
 CONFIG_ESP_TLS_INSECURE=y
 CONFIG_ESP_TLS_SKIP_SERVER_CERT_VERIFY=y
-# mbedTLS-Allokationen ins PSRAM (interner DRAM reicht mit WiFi nicht für den
-# TLS-Handshake → sonst -0x7F00/-0x2880). Langsamer als intern, aber stabil;
-# DYNAMIC_BUFFER + SPIRAM_TRY_ALLOCATE_WIFI_LWIP crashen den WiFi-Treiber.
+# mbedTLS allocations go to PSRAM: internal DRAM is too small for a TLS
+# handshake while WiFi is up (-0x7F00/-0x2880). Slower but stable;
+# DYNAMIC_BUFFER + SPIRAM_TRY_ALLOCATE_WIFI_LWIP crash the WiFi driver.
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y

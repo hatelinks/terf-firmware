@@ -19,8 +19,7 @@ from elftools.elf.elffile import ELFFile
 from check_fap_symbols import elf_gnu_hash, load_api_hashes
 
 # Folders the firmware opens or writes on the SD card. Most apps mkdir on demand, but a
-# fresh card should already show them so the user knows where files belong -- above all
-# firmware/, which is DUALBOOT_FW_DIR: where Dual Boot looks for installable images.
+# fresh card should already show them so the user knows where files belong.
 REQUIRED_DIRS = (
     "apps/Media",
     "apps_data/findmy",
@@ -29,17 +28,10 @@ REQUIRED_DIRS = (
     "backup",
     "backup/nvs",
     "badbt",
-    "firmware",
     "ibutton",
     "macro",
-    "wardriving",
 )
 
-FIRMWARE_README = (
-    "Drop firmware images (.bin) for the Dual Boot app in this folder.\n"
-    "Dual Boot lists every valid .bin here and installs it into free flash.\n"
-    "Invalid, truncated or wrong-device files are ignored, not installed.\n"
-)
 
 
 def validate_native(files, api_file):
@@ -102,7 +94,6 @@ def main():
         raise SystemExit("Apps that would crash on this firmware:\n  " + "\n  ".join(problems))
 
     dirs.update(REQUIRED_DIRS)
-    files.setdefault("firmware/README.txt", FIRMWARE_README.encode())
     files["version.txt"] = args.version.encode() + b"\n"
 
     for name in files:

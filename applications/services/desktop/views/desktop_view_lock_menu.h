@@ -58,17 +58,15 @@ void desktop_lock_menu_set_notification(
     NotificationApp* notification);
 
 /** Draw a short message over the menu until the next key press. Used for
- *  failures that would otherwise be invisible (e.g. Dual Boot with an empty
- *  ota_0 slot). Pass NULL hint for a message that needs no follow-up. */
+ *  failures that would otherwise be invisible. Pass NULL hint for a message that needs no follow-up. */
 void desktop_lock_menu_show_message(
     DesktopLockMenuView* lock_menu,
     const char* text,
     const char* hint);
 
 /** Rebuild the restored pre-Momentum T-Embed OFW list and refresh toggle states.
- *  `usb_available` gates qFlipper / USB-Storage (USB-OTG is ESP32-S3/S2 only),
- *  `dualboot_available` gates the Dual Boot entry. The remaining flags are the
- *  current on/off states drawn in either layout. */
+ *  `usb_available` gates qFlipper / USB-Storage (USB-OTG is ESP32-S3/S2 only).
+ *  The remaining flags are the current on/off states drawn in either layout. */
 void desktop_lock_menu_set_states(
     DesktopLockMenuView* lock_menu,
     bool usb_available,
@@ -76,8 +74,7 @@ void desktop_lock_menu_set_states(
     bool bt_on,
     bool wifi_on,
     bool wake_on,
-    bool dark_on,
-    bool dualboot_available);
+    bool dark_on);
 
 /** Redraw live status values (WiFi connection and battery) without rebuilding
  *  the tile list or disturbing wheel/slider state. */

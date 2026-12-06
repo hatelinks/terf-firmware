@@ -9,7 +9,6 @@ App(
         "lfrfid",
         "nfc",
         "subghz",
-        "wardriving",
         "bad_usb",
         "u2f",
         "archive",

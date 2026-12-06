@@ -178,7 +178,7 @@ static void wlan_lan_view_draw_callback(Canvas* canvas, void* _model) {
                 label_x = (uint8_t)(2 + iw + 3);
             }
             if(is_device && !it->label2[0]) {
-                // Single-column rows (SMB browser): truncate long labels, and
+                // Single-column rows: truncate long labels, and
                 // marquee-scroll the selected one so the full name is readable.
                 uint8_t right = 120;
                 if(it->value_label[0]) {

@@ -108,8 +108,8 @@ void wlan_lan_view_add_device_compact(
     bool is_default,
     uint16_t user_id);
 
-/** Wie add_device, aber mit einem Icon links vom Label (z.B. Ordner/Datei
- *  im SMB-Browser). leading_icon darf NULL sein. */
+/** Like add_device, but with an icon left of the label. leading_icon may be
+ *  NULL. */
 void wlan_lan_view_add_device_icon(
     View* view,
     const char* col1,

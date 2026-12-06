@@ -1,0 +1,16 @@
+App(
+    appid="wire_tools",
+    name="Wire Tools",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    targets=["all"],
+    entry_point="wire_tools_app",
+    requires=["gui"],
+    sources=["wire_tools.c", "wire_tools_core.c"],
+    stack_size=6 * 1024,
+    fap_category="Tools",
+    fap_icon="wire_tools_10px.png",
+    fap_description="I2C scanner, SPI chip probe, UART terminal and logic monitor for your own hardware",
+    fap_version="1.0",
+    fap_author="hatelinks",
+    icon="A_Plugins_14",
+)

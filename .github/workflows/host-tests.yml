@@ -25,6 +25,14 @@ jobs:
             -o /tmp/pn532_link_test
           /tmp/pn532_link_test
 
+      - name: Wire Tools helpers
+        run: |
+          cc -std=c11 -Wall -Wextra -Werror -O1 -g -fsanitize=address,undefined \
+            -Iapplications_user/wire_tools \
+            tests/host/wire_tools_core_test.c applications_user/wire_tools/wire_tools_core.c \
+            -o /tmp/wire_tools_core_test
+          /tmp/wire_tools_core_test
+
       - name: Momentum settings core
         run: |
           cc -std=c11 -Wall -Ilib -Ilib/momentum \

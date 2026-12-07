@@ -601,18 +601,20 @@ static void power_message_callback(FuriEventLoopObject* object, void* context) {
     }
 }
 
+/* Charge resumes only after the level drops this far below the limit, so
+ * the charger does not toggle on every percent around the threshold. */
+#define POWER_CHARGE_RESUME_HYSTERESIS 5
+
 static void power_charge_supress(Power* power) {
-    // if charge_supress_percent selected (not OFF) and current charge level equal or higher than selected level
-    // then we start supression if we not supress it before.
-    if(power->settings.charge_supress_percent &&
-       power->info.charge >= power->settings.charge_supress_percent) {
+    const uint32_t limit = power->settings.charge_supress_percent;
+    if(limit && power->info.charge >= limit) {
         if(!power->charge_is_supressed) {
             power->charge_is_supressed = true;
             furi_hal_power_suppress_charge_enter();
         }
-        // disable supression if charge_supress_percent OFF but charge still supressed
-    } else {
-        if(power->charge_is_supressed) {
+    } else if(power->charge_is_supressed) {
+        // Resume when the limit is turned off or the level fell far enough.
+        if(!limit || power->info.charge + POWER_CHARGE_RESUME_HYSTERESIS <= limit) {
             power->charge_is_supressed = false;
             furi_hal_power_suppress_charge_exit();
         }

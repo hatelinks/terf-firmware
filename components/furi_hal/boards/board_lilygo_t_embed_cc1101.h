@@ -159,4 +159,5 @@
 #define BQ_I2C_SCL      BOARD_PIN_QWIIC_SCL
 #define HIGH_DRAIN_CURRENT_THRESHOLD (-200)
 #define FURI_HAL_POWER_VIRTUAL_CAPACITY_MAH     (1300U)
-#define BQ25896_CHARGE_LIMIT  1280
+/* LilyGo: charge the 1300 mAh cell at no more than 600 mA (64 mA steps). */
+#define BQ25896_CHARGE_LIMIT  576

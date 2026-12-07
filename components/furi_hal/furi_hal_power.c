@@ -652,19 +652,26 @@ void furi_hal_power_disable_external_3_3v(void) {
 }
 
 void furi_hal_power_suppress_charge_enter(void) {
+    bool first = false;
     FURI_CRITICAL_ENTER();
     if(furi_hal_power.suppress_charge < UINT8_MAX) {
+        first = (furi_hal_power.suppress_charge == 0);
         furi_hal_power.suppress_charge++;
     }
     FURI_CRITICAL_EXIT();
+    /* Stop the charger itself, not only the reported state. */
+    if(first) furi_hal_bq25896_disable_charging();
 }
 
 void furi_hal_power_suppress_charge_exit(void) {
+    bool last = false;
     FURI_CRITICAL_ENTER();
     if(furi_hal_power.suppress_charge > 0) {
         furi_hal_power.suppress_charge--;
+        last = (furi_hal_power.suppress_charge == 0);
     }
     FURI_CRITICAL_EXIT();
+    if(last) furi_hal_bq25896_enable_charging();
 }
 
 void furi_hal_power_info_get(PropertyValueCallback out, char sep, void* context) {

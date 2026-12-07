@@ -94,6 +94,39 @@ void furi_hal_speaker_pcm_stop(void);
  */
 void furi_hal_speaker_start_gdo_mirror(const GpioPin* gdo_pin, float volume);
 
+/* ---- Sound policy ----
+ *
+ * The system volume and Stealth mode are a hard ceiling for every sound.
+ * Tones, PCM and the GDO mirror are scaled here, so a caller cannot play
+ * louder than the settings allow. Apps that drive I2S themselves (games)
+ * must scale their samples by furi_hal_speaker_policy_output_gain(), read
+ * per buffer so changes apply while they play.
+ *
+ * The alarm has its own volume, independent of the system volume, and is
+ * silenced by Stealth unless the user allows it to ring through.
+ */
+typedef enum {
+    FuriHalSpeakerCategoryNormal,
+    FuriHalSpeakerCategoryAlarm,
+} FuriHalSpeakerCategory;
+
+/** Point the policy at the stored system volume (0.0-1.0). Read live, so
+ * every change to the setting applies at once. NULL means full volume. */
+void furi_hal_speaker_policy_bind_system_volume(const volatile float* volume);
+
+/** Set the alarm volume (0.0-1.0) and whether the alarm rings in Stealth. */
+void furi_hal_speaker_policy_set_alarm(float volume, bool ring_in_stealth);
+
+/** Linear volume (0.0-1.0) the policy allows for a category right now. */
+float furi_hal_speaker_policy_volume(FuriHalSpeakerCategory category);
+
+/** Sample multiplier (0.0-1.0, loudness curve applied) for normal sound. */
+float furi_hal_speaker_policy_output_gain(void);
+
+/** Set the category of the sound the current owner plays. Reset to Normal
+ * on release. Caller must hold speaker ownership. */
+void furi_hal_speaker_set_category(FuriHalSpeakerCategory category);
+
 #ifdef __cplusplus
 }
 #endif

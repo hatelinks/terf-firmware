@@ -14,7 +14,6 @@
 #include <esp_lcd_panel_ops.h>
 #include <furi_hal_spi_bus.h>
 #include <furi_hal_speaker.h>
-#include <notification/notification_app.h>
 
 #include "lib/doomgeneric/doomgeneric.h"
 #include "lib/doomgeneric/doomkeys.h"
@@ -224,12 +223,10 @@ int32_t doom_app(void* p) {
         goto cleanup;
     }
 
-    /* Follow the system speaker volume and Stealth mode. At 0 the I2S driver is never
-     * started, so nothing can reach the speaker. */
-    NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
-    float volume = notification->settings.speaker_volume;
-    furi_record_close(RECORD_NOTIFICATION);
-    if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode)) volume = 0.0f;
+    /* The system sound policy (volume, Stealth) scales every sample in the
+     * mixer. At 0 the I2S driver is never started, so nothing can reach the
+     * speaker. */
+    const float volume = furi_hal_speaker_policy_volume(FuriHalSpeakerCategoryNormal);
     FURI_LOG_I(TAG, "speaker volume %d%%", (int)(volume * 100.0f + 0.5f));
 
     /* Release the default speaker HAL so we can own I2S_NUM_0 outright for
@@ -238,7 +235,6 @@ int32_t doom_app(void* p) {
     if(volume <= 0.0f) {
         FURI_LOG_I(TAG, "sound is off, Doom runs silent");
     } else {
-        doom_i2s_set_volume(volume);
         if(!doom_i2s_init()) {
             FURI_LOG_E(TAG, "doom_i2s_init failed — Doom will run silent");
         }

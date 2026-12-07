@@ -249,6 +249,7 @@ static void notification_process_notification_message(
     float display_brightness_setting = app->settings.display_brightness;
     float speaker_volume_setting = app->settings.speaker_volume;
     bool force_volume = false;
+    bool alarm_sound = false;
     bool reset_display = false;
 
     while(notification_message != NULL) {
@@ -329,14 +330,24 @@ static void notification_process_notification_message(
              * callers (e.g. SubGHz frequency hopper). The visual signal in those
              * apps already comes from on-screen UI; no LED override needed. */
             break;
-        case NotificationMessageTypeSoundOn:
-            if(!furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode) || force_volume) {
-                float vol = notification_message->data.sound.volume * speaker_volume_setting;
+        case NotificationMessageTypeSoundOn: {
+            /* The speaker HAL applies the system volume, Stealth and the
+             * alarm volume itself; here only the per-sound level is set. A
+             * forced volume scales within that ceiling, it cannot exceed it. */
+            const FuriHalSpeakerCategory category = alarm_sound ? FuriHalSpeakerCategoryAlarm :
+                                                                  FuriHalSpeakerCategoryNormal;
+            if(furi_hal_speaker_policy_volume(category) > 0.0f) {
+                float vol = notification_message->data.sound.volume;
+                if(force_volume) vol *= speaker_volume_setting;
                 if(furi_hal_speaker_is_mine() || furi_hal_speaker_acquire(30)) {
-                    furi_hal_speaker_start(
-                        notification_message->data.sound.frequency, vol);
+                    furi_hal_speaker_set_category(category);
+                    furi_hal_speaker_start(notification_message->data.sound.frequency, vol);
                 }
             }
+            break;
+        }
+        case NotificationMessageTypeSoundAlarm:
+            alarm_sound = true;
             break;
         case NotificationMessageTypeSoundOff:
             if(furi_hal_speaker_is_mine()) {
@@ -955,6 +966,9 @@ static NotificationApp* notification_app_alloc(void) {
     /* Try to load persisted settings (NVS-backed via saved_struct).
      * Fails silently on first boot or version mismatch — defaults stay in place. */
     notification_load_settings(app);
+    /* The speaker policy reads the stored volume live, so every change
+     * (settings, Control Center) applies to all sound at once. */
+    furi_hal_speaker_policy_bind_system_volume(&app->settings.speaker_volume);
 
     /* Push the loaded LED color to the WS2812 ring. */
     notification_apply_led_color(app);

@@ -15,9 +15,47 @@
 
 #include "furi_hal_speaker.h"
 #include "boards/board.h"
+#include "furi_hal_rtc.h"
 #include <furi.h>
 
 #define TAG "HalSpeaker"
+
+/* ---- Sound policy (board independent) ---- */
+
+static const volatile float* policy_system_volume = NULL;
+static volatile float policy_alarm_volume = 1.0f;
+static volatile bool policy_alarm_in_stealth = false;
+
+static inline float policy_clamp(float v) {
+    if(v < 0.0f) return 0.0f;
+    if(v > 1.0f) return 1.0f;
+    return v;
+}
+
+void furi_hal_speaker_policy_bind_system_volume(const volatile float* volume) {
+    policy_system_volume = volume;
+}
+
+void furi_hal_speaker_policy_set_alarm(float volume, bool ring_in_stealth) {
+    policy_alarm_volume = policy_clamp(volume);
+    policy_alarm_in_stealth = ring_in_stealth;
+}
+
+float furi_hal_speaker_policy_volume(FuriHalSpeakerCategory category) {
+    const bool stealth = furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode);
+    if(category == FuriHalSpeakerCategoryAlarm) {
+        if(stealth && !policy_alarm_in_stealth) return 0.0f;
+        return policy_alarm_volume;
+    }
+    if(stealth) return 0.0f;
+    const volatile float* v = policy_system_volume;
+    return v ? policy_clamp(*v) : 1.0f;
+}
+
+float furi_hal_speaker_policy_output_gain(void) {
+    const float v = furi_hal_speaker_policy_volume(FuriHalSpeakerCategoryNormal);
+    return v * v * v;
+}
 
 #if BOARD_HAS_SPEAKER
 
@@ -69,6 +107,11 @@ static volatile float speaker_frequency = 0.0f;
 static volatile float speaker_volume = 0.0f;
 static volatile bool speaker_buffer_dirty = true;
 
+/* Category of the current owner's sound, and the policy volume the tone
+ * buffer was last generated with (regenerated when the policy changes). */
+static volatile FuriHalSpeakerCategory speaker_category = FuriHalSpeakerCategoryNormal;
+static float speaker_applied_policy = -1.0f;
+
 /* GDO-mirror-mode state */
 static volatile gpio_num_t speaker_mirror_pin = (gpio_num_t)-1;
 static volatile float speaker_mirror_volume = 0.0f;
@@ -94,7 +137,9 @@ static inline float speaker_volume_curve(float v) {
 /** (Re-)generate the sine-wave buffer for the current frequency/volume. */
 static void speaker_generate_buffer(void) {
     float freq = speaker_frequency;
-    float vol = speaker_volume_curve(speaker_volume);
+    const float policy = furi_hal_speaker_policy_volume(speaker_category);
+    speaker_applied_policy = policy;
+    float vol = speaker_volume_curve(speaker_volume * policy);
 
     if(freq < 1.0f) freq = 1.0f;
 
@@ -142,6 +187,9 @@ static int32_t speaker_writer_thread(void* context) {
         SpeakerMode mode = speaker_mode;
 
         if(mode == SpeakerModeTone) {
+            if(furi_hal_speaker_policy_volume(speaker_category) != speaker_applied_policy) {
+                speaker_buffer_dirty = true;
+            }
             if(speaker_buffer_dirty) {
                 speaker_generate_buffer();
             }
@@ -154,7 +202,8 @@ static int32_t speaker_writer_thread(void* context) {
 
         if(mode == SpeakerModeGdoMirror) {
             const gpio_num_t pin = speaker_mirror_pin;
-            const float vol = speaker_volume_curve(speaker_mirror_volume);
+            const float vol = speaker_volume_curve(
+                speaker_mirror_volume * furi_hal_speaker_policy_volume(speaker_category));
             const int16_t amp = (int16_t)(vol * 32767.0f);
             const int64_t period_us = 1000000 / MIRROR_SAMPLE_RATE;
 
@@ -218,8 +267,11 @@ size_t furi_hal_speaker_pcm_write(const int16_t* mono, size_t samples, uint32_t 
         size_t n = samples - done;
         if(n > SPEAKER_PCM_CHUNK) n = SPEAKER_PCM_CHUNK;
 
+        /* Q15 gain from the policy, read per chunk so changes apply live. */
+        const float policy = furi_hal_speaker_policy_volume(speaker_category);
+        const int32_t gain = (int32_t)(speaker_volume_curve(policy) * 32768.0f);
         for(size_t i = 0; i < n; i++) {
-            const int16_t v = mono[done + i];
+            const int16_t v = (int16_t)(((int32_t)mono[done + i] * gain) >> 15);
             stereo[i * 2] = v;
             stereo[i * 2 + 1] = v;
         }
@@ -328,6 +380,7 @@ void furi_hal_speaker_release(void) {
     furi_check(furi_hal_speaker_is_mine());
 
     furi_hal_speaker_stop();
+    speaker_category = FuriHalSpeakerCategoryNormal;
     furi_check(furi_mutex_release(speaker_mutex) == FuriStatusOk);
 }
 
@@ -384,6 +437,14 @@ void furi_hal_speaker_stop(void) {
     speaker_mode = SpeakerModeIdle;
 }
 
+void furi_hal_speaker_set_category(FuriHalSpeakerCategory category) {
+    furi_check(furi_hal_speaker_is_mine());
+    if(speaker_category != category) {
+        speaker_category = category;
+        speaker_buffer_dirty = true;
+    }
+}
+
 #else /* !BOARD_HAS_SPEAKER */
 
 /* ---- No-op stubs for boards without speaker hardware ---- */
@@ -421,6 +482,10 @@ void furi_hal_speaker_set_volume(float volume) {
 }
 
 void furi_hal_speaker_stop(void) {
+}
+
+void furi_hal_speaker_set_category(FuriHalSpeakerCategory category) {
+    (void)category;
 }
 
 #endif /* BOARD_HAS_SPEAKER */

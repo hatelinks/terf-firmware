@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include <furi.h>
+#include <furi_hal_speaker.h>
 #include <boards/board.h>
 
 #include <driver/i2s_std.h>
@@ -72,8 +73,10 @@ static int32_t mp3_i2s_writer_task(void* ctx) {
             memset(&tx_buf[got * 2], 0, (CHUNK_FRAMES - got) * 2 * sizeof(int16_t));
         }
 
-        /* Volume scaling. */
-        uint8_t vol = cur_volume;
+        /* Volume scaling: the player volume within the system sound policy
+         * (volume, Stealth), read per chunk so changes apply at once. */
+        uint8_t vol =
+            (uint8_t)(cur_volume * furi_hal_speaker_policy_output_gain() + 0.5f);
         if(vol != 100) {
             for(size_t i = 0; i < CHUNK_FRAMES * 2; i++) {
                 tx_buf[i] = apply_gain(tx_buf[i], vol);

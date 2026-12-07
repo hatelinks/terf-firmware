@@ -78,6 +78,9 @@ typedef enum {
     NotificationMessageTypeLedBrightnessSettingApply,
 
     NotificationMessageTypeLcdContrastUpdate,
+
+    /* Following sounds belong to the alarm: own volume, Stealth rule. */
+    NotificationMessageTypeSoundAlarm,
 } NotificationMessageType;
 
 typedef struct {

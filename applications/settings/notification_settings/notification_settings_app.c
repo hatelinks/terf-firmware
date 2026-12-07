@@ -10,6 +10,7 @@
 #include <furi_hal_light.h>
 #include <notification/notification_app.h>
 #include <notification/notification_messages.h>
+#include <notification/notification_alarm.h>
 #include <gui/modules/variable_item_list.h>
 #include <gui/view_dispatcher.h>
 #include <lib/toolbox/value_index.h>
@@ -29,6 +30,8 @@
 
 typedef struct {
     NotificationApp* notification;
+    /* The alarm's own sound settings, stored apart from the system volume. */
+    NotificationAlarmSettings alarm;
     ViewDispatcher* view_dispatcher;
     VariableItemList* variable_item_list;
     NotificationColorPicker* color_picker;
@@ -117,6 +120,40 @@ const char* const sleep_text[SLEEP_COUNT] = {
 const uint32_t sleep_value[SLEEP_COUNT] =
     {0, 15000, 30000, 60000, 120000, 180000, 240000, 300000};
 
+
+// --- ALARM ---
+
+static void alarm_preview(NotificationAppSettings* app) {
+    notification_alarm_settings_apply(&app->alarm);
+    notification_message(app->notification, notification_alarm_sequence(app->alarm.sound));
+}
+
+static void alarm_volume_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+
+    variable_item_set_current_value_text(item, volume_text[index]);
+    app->alarm.volume = volume_value[index];
+    alarm_preview(app);
+}
+
+static void alarm_sound_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+
+    app->alarm.sound = index;
+    variable_item_set_current_value_text(item, notification_alarm_sound_name(index));
+    alarm_preview(app);
+}
+
+static void alarm_stealth_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+
+    app->alarm.ring_in_stealth = index == 1;
+    variable_item_set_current_value_text(item, index ? "Ring" : "Silent");
+    notification_alarm_settings_apply(&app->alarm);
+}
 
 // --- NIGHT SHIFT ---
 #define NIGHT_SHIFT_COUNT 7
@@ -606,6 +643,7 @@ static NotificationAppSettings* alloc_settings(void) {
     app->picker_target = 0;
     app->picker_prev_selected = 0;
     app->notification = furi_record_open(RECORD_NOTIFICATION);
+    notification_alarm_settings_load(&app->alarm);
 
     app->variable_item_list = variable_item_list_alloc();
     View* view = variable_item_list_get_view(app->variable_item_list);
@@ -913,6 +951,26 @@ static void build_settings_list(NotificationAppSettings* app) {
         variable_item_set_current_value_text(item, volume_text[value_index]);
     }
 
+    /* Alarm: own volume and sound, independent of the system volume. */
+    item = variable_item_list_add(
+        app->variable_item_list, "Alarm Volume", VOLUME_COUNT, alarm_volume_changed, app);
+    value_index = value_index_float(app->alarm.volume, volume_value, VOLUME_COUNT);
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, volume_text[value_index]);
+
+    item = variable_item_list_add(
+        app->variable_item_list,
+        "Alarm Sound",
+        NotificationAlarmSoundCount,
+        alarm_sound_changed,
+        app);
+    variable_item_set_current_value_index(item, app->alarm.sound);
+    variable_item_set_current_value_text(item, notification_alarm_sound_name(app->alarm.sound));
+
+    item = variable_item_list_add(
+        app->variable_item_list, "Alarm in Stealth", 2, alarm_stealth_changed, app);
+    variable_item_set_current_value_index(item, app->alarm.ring_in_stealth ? 1 : 0);
+    variable_item_set_current_value_text(item, app->alarm.ring_in_stealth ? "Ring" : "Silent");
 }
 
 
@@ -934,6 +992,7 @@ int32_t notification_settings_app(void* p) {
     NotificationAppSettings* app = alloc_settings();
     view_dispatcher_run(app->view_dispatcher);
     notification_message_save_settings(app->notification);
+    notification_alarm_settings_save(&app->alarm);
     free_settings(app);
     return 0;
 }

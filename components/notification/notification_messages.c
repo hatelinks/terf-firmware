@@ -187,6 +187,11 @@ const NotificationMessage message_force_speaker_volume_setting_1f = {
     .data.forced_settings.speaker_volume = 1.0f,
 };
 
+// Mark the following sounds as the alarm (alarm volume, Stealth rule)
+const NotificationMessage message_sound_alarm = {
+    .type = NotificationMessageTypeSoundAlarm,
+};
+
 const NotificationMessage message_force_vibro_setting_on = {
     .type = NotificationMessageTypeForceVibroSetting,
     .data.forced_settings.vibro = true,

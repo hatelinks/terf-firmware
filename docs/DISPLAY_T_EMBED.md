@@ -64,6 +64,23 @@ is drawn at 128x64.
 A 128x64 view shown on top of a native one keeps its layout and is drawn in
 the middle of the panel.
 
+### Shared modules
+
+These modules draw on the native canvas, so every application that uses them
+gets the full screen without changes:
+
+| Module | Native layout |
+| --- | --- |
+| `Menu`, list style | five rows, icons doubled |
+| `Submenu` | six rows (five with a header) |
+| `VariableItemList` | six rows (five with a header) |
+| `FileBrowser` | seven rows, icons doubled |
+
+Each of them picks the layout from the canvas it is given, so it still draws
+correctly at 128x64. Rotated lists and the other menu styles stay on the
+compatibility layer. `canvas_draw_icon_zoom()` and its siblings enlarge 1-bit
+icons by a whole factor for native layouts.
+
 ## Boot console
 
 `boot_console.h` is a command line without input shown while the system

@@ -86,7 +86,7 @@ static void menu_native_draw_icon(Canvas* canvas, IconAnimation* icon, int32_t y
     const uint8_t zoom = (width * 2 <= ICON_BOX && height * 2 <= ICON_BOX) ? 2 : 1;
     const int32_t x = ICON_X + (ICON_BOX - width * zoom) / 2;
     const int32_t top = y + (ROW_BOX - height * zoom) / 2;
-    canvas_draw_icon_animation_zoom(canvas, x, top, zoom, icon);
+    canvas_draw_icon_animation_zoom(canvas, x, top, icon, zoom);
 }
 
 /* Returns how many pixels the label of a selected row does not fit by. */

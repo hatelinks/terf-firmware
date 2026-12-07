@@ -37,11 +37,124 @@ typedef struct {
     bool locked_message_visible;
     bool editing; // true when user has pressed Ok to edit the selected item's value
     bool wrap_around;
+    bool native; // drawn on the 320x170 canvas
 } VariableItemListModel;
 
+/* Native layout: larger rows, more of them. */
+#define VARIABLE_ITEM_LIST_NATIVE_ITEM_HEIGHT   26
+#define VARIABLE_ITEM_LIST_NATIVE_HEADER_HEIGHT 28
+#define VARIABLE_ITEM_LIST_NATIVE_TOP           7
+
 static uint8_t variable_item_list_items_on_screen(const VariableItemListModel* model) {
-    size_t res = 4;
+    size_t res = model->native ? 6 : 4;
     return (uint8_t)((furi_string_empty(model->header)) ? res : res - 1);
+}
+
+/* Keeps the selected item inside the window after the row count changed. */
+static void variable_item_list_window_fit(VariableItemListModel* model) {
+    const uint8_t items_on_screen = variable_item_list_items_on_screen(model);
+    if(model->position < model->window_position) {
+        model->window_position = model->position;
+    } else if(model->position >= model->window_position + items_on_screen) {
+        model->window_position = model->position - items_on_screen + 1;
+    }
+}
+
+static void variable_item_list_draw_native(Canvas* canvas, VariableItemListModel* model) {
+    const int32_t item_height = VARIABLE_ITEM_LIST_NATIVE_ITEM_HEIGHT;
+    const int32_t item_width = canvas_width(canvas) - 9;
+    const bool has_header = !furi_string_empty(model->header);
+    const int32_t top = has_header ? VARIABLE_ITEM_LIST_NATIVE_HEADER_HEIGHT :
+                                     VARIABLE_ITEM_LIST_NATIVE_TOP;
+    const uint8_t items_on_screen = variable_item_list_items_on_screen(model);
+    /* The value sits between the two arrows on the right. */
+    const int32_t value_left = 176;
+    const int32_t value_right = item_width - 18;
+
+    canvas_clear(canvas);
+
+    if(has_header) {
+        canvas_set_font(canvas, FontPrimary);
+        canvas_draw_str(canvas, 8, 21, furi_string_get_cstr(model->header));
+    }
+
+    canvas_set_font(canvas, FontSecondary);
+
+    uint8_t position = 0;
+    VariableItemArray_it_t it;
+    for(VariableItemArray_it(it, model->items); !VariableItemArray_end_p(it);
+        VariableItemArray_next(it), position++) {
+        const uint8_t item_position = position - model->window_position;
+        if(item_position >= items_on_screen) continue;
+
+        const VariableItem* item = VariableItemArray_cref(it);
+        const int32_t item_y = top + item_position * item_height;
+        const int32_t text_y = item_y + item_height - 8;
+        size_t scroll_counter = 0;
+
+        if(position == model->position) {
+            canvas_set_color(canvas, ColorBlack);
+            canvas_draw_rbox(canvas, 0, item_y + 1, item_width, item_height - 2, 5);
+            canvas_set_color(canvas, ColorWhite);
+            scroll_counter = model->scroll_counter ? model->scroll_counter - 1 : 0;
+        } else {
+            canvas_set_color(canvas, ColorBlack);
+        }
+
+        if(item->current_value_index == 0 && furi_string_empty(item->current_value_text)) {
+            canvas_draw_str(canvas, 10, text_y, item->label);
+        } else {
+            elements_scrollable_text_line_str(
+                canvas, 10, text_y, value_left - 18, item->label, scroll_counter, false, false);
+        }
+
+        if(item->locked) {
+            canvas_draw_icon_zoom(canvas, value_right - 4, item_y + 5, &I_Lock_7x8, 2);
+            continue;
+        }
+
+        const bool is_editing = (position == model->position) && model->editing;
+        if(item->current_value_index > 0) {
+            canvas_draw_str(canvas, value_left, text_y, is_editing ? "[" : "<");
+        }
+        elements_scrollable_text_line_str(
+            canvas,
+            (value_left + value_right) / 2 + 4,
+            text_y,
+            value_right - value_left - 16,
+            furi_string_get_cstr(item->current_value_text),
+            scroll_counter,
+            false,
+            true);
+        if(item->current_value_index < (item->values_count - 1)) {
+            canvas_draw_str(canvas, value_right, text_y, is_editing ? "]" : ">");
+        }
+    }
+
+    elements_scrollbar(canvas, model->position, VariableItemArray_size(model->items));
+
+    if(model->locked_message_visible) {
+        const int32_t frame_x = 16;
+        const int32_t frame_y = 16;
+        const size_t frame_width = canvas_width(canvas) - frame_x * 2;
+        const size_t frame_height = canvas_height(canvas) - frame_y * 2;
+
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_rbox(canvas, frame_x, frame_y, frame_width, frame_height, 6);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_draw_rframe(canvas, frame_x, frame_y, frame_width, frame_height, 6);
+        canvas_draw_rframe(canvas, frame_x + 1, frame_y + 1, frame_width - 2, frame_height - 2, 5);
+        canvas_draw_icon_zoom(
+            canvas, frame_x + 8, frame_y + frame_height - 6 - 84, &I_WarningDolphin_45x42, 2);
+        elements_multiline_text_aligned(
+            canvas,
+            frame_x + 98 + (frame_width - 98) / 2,
+            canvas_height(canvas) / 2,
+            AlignCenter,
+            AlignCenter,
+            furi_string_get_cstr(
+                VariableItemArray_get(model->items, model->position)->locked_message));
+    }
 }
 
 static void variable_item_list_process_up(VariableItemList* variable_item_list);
@@ -53,6 +166,17 @@ VariableItem* variable_item_list_get_selected_item(VariableItemListModel* model)
 
 static void variable_item_list_draw_callback(Canvas* canvas, void* _model) {
     VariableItemListModel* model = _model;
+
+    /* The layout follows the canvas the frame is actually drawn on. */
+    const bool native = canvas_width(canvas) >= CANVAS_NATIVE_WIDTH;
+    if(model->native != native) {
+        model->native = native;
+        variable_item_list_window_fit(model);
+    }
+    if(native) {
+        variable_item_list_draw_native(canvas, model);
+        return;
+    }
 
     const uint8_t item_height = 16;
     uint8_t item_width = canvas_width(canvas) - 5;
@@ -508,6 +632,7 @@ VariableItemList* variable_item_list_alloc(void) {
         variable_item_list->view, ViewModelTypeLocking, sizeof(VariableItemListModel));
     view_set_draw_callback(variable_item_list->view, variable_item_list_draw_callback);
     view_set_input_callback(variable_item_list->view, variable_item_list_input_callback);
+    view_set_native(variable_item_list->view, true);
 
     variable_item_list->locked_timer = furi_timer_alloc(
         variable_item_list_locked_timer_callback, FuriTimerTypeOnce, variable_item_list);
@@ -523,6 +648,7 @@ VariableItemList* variable_item_list_alloc(void) {
             model->scroll_counter = 0;
             model->editing = false;
             model->wrap_around = true;
+            model->native = true;
         },
         true);
     variable_item_list->scroll_timer = furi_timer_alloc(

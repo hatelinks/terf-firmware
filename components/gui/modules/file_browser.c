@@ -164,7 +164,17 @@ typedef struct {
     size_t scroll_counter;
 
     uint32_t button_held_for_ticks;
+    bool native; // drawn on the 320x170 canvas
 } FileBrowserModel;
+
+/* Native layout: seven rows of 24 pixels. */
+#define NATIVE_LIST_ITEMS   7u
+#define NATIVE_FRAME_HEIGHT 24
+#define NATIVE_Y_OFFSET     1
+
+static uint32_t browser_list_items(const FileBrowserModel* model) {
+    return model->native ? NATIVE_LIST_ITEMS : LIST_ITEMS;
+}
 
 static const Icon* BrowserItemIcons[] = {
     [BrowserItemTypeLoading] = &I_loading_10px,
@@ -223,6 +233,7 @@ FileBrowser* file_browser_alloc(FuriString* result_path) {
     view_set_context(browser->view, browser);
     view_set_draw_callback(browser->view, file_browser_view_draw_callback);
     view_set_input_callback(browser->view, file_browser_view_input_callback);
+    view_set_native(browser->view, true);
     view_set_enter_callback(browser->view, file_browser_view_enter_callback);
     view_set_exit_callback(browser->view, file_browser_view_exit_callback);
 
@@ -240,6 +251,7 @@ FileBrowser* file_browser_alloc(FuriString* result_path) {
              * the worker's first folder callback fills these fields. */
             memset(model, 0, sizeof(*model));
             items_array_init(model->items);
+            model->native = true;
         },
         false);
 
@@ -381,14 +393,15 @@ static void browser_update_offset(FileBrowser* browser) {
         browser->view,
         FileBrowserModel * model,
         {
-            uint16_t bounds = model->item_cnt > (LIST_ITEMS - 1) ? 2 : model->item_cnt;
+            const uint32_t rows = browser_list_items(model);
+            uint16_t bounds = model->item_cnt > (rows - 1) ? 2 : model->item_cnt;
 
-            if((model->item_cnt > (LIST_ITEMS - 1)) &&
+            if((model->item_cnt > (rows - 1)) &&
                (model->item_idx >= ((int32_t)model->item_cnt - 1))) {
-                model->list_offset = model->item_idx - (LIST_ITEMS - 1);
-            } else if(model->list_offset < model->item_idx - bounds) {
+                model->list_offset = model->item_idx - (rows - 1);
+            } else if(model->list_offset < model->item_idx - (int32_t)(bounds + rows - LIST_ITEMS)) {
                 model->list_offset = CLAMP(
-                    model->item_idx - (int32_t)(LIST_ITEMS - 2),
+                    model->item_idx - (int32_t)(rows - 2),
                     (int32_t)model->item_cnt - bounds,
                     0);
             } else if(model->list_offset > model->item_idx - bounds) {
@@ -570,7 +583,11 @@ static void browser_draw_frame(Canvas* canvas, uint16_t idx, bool scrollbar) {
 }
 
 static void browser_draw_loading(Canvas* canvas, FileBrowserModel* model) {
-    UNUSED(model);
+    if(model->native) {
+        canvas_draw_icon_zoom(
+            canvas, canvas_width(canvas) / 2 - 24, canvas_height(canvas) / 2 - 24, &A_Loading_24, 2);
+        return;
+    }
 
     uint8_t x = 128 / 2 - 24 / 2;
     uint8_t y = 64 / 2 - 24 / 2;
@@ -580,12 +597,17 @@ static void browser_draw_loading(Canvas* canvas, FileBrowserModel* model) {
 
 static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
     uint32_t array_size = items_array_size(model->items);
-    bool show_scrollbar = model->item_cnt > LIST_ITEMS;
+    const bool native = model->native;
+    const uint32_t rows = browser_list_items(model);
+    const int32_t row_height = native ? NATIVE_FRAME_HEIGHT : FRAME_HEIGHT;
+    const int32_t row_top = native ? NATIVE_Y_OFFSET : Y_OFFSET;
+    bool show_scrollbar = model->item_cnt > rows;
+    if(native) canvas_set_font(canvas, FontSecondary);
 
     FuriString* filename;
     filename = furi_string_alloc();
 
-    for(uint32_t i = 0; i < MIN(model->item_cnt, LIST_ITEMS); i++) {
+    for(uint32_t i = 0; i < MIN(model->item_cnt, rows); i++) {
         int32_t idx = CLAMP((uint32_t)(i + model->list_offset), model->item_cnt, 0u);
 
         BrowserItemType item_type;
@@ -615,7 +637,19 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
 
         size_t scroll_counter = model->scroll_counter;
         if(model->item_idx == idx) {
-            browser_draw_frame(canvas, i, show_scrollbar);
+            if(native) {
+                canvas_set_color(canvas, ColorBlack);
+                canvas_draw_rbox(
+                    canvas,
+                    0,
+                    row_top + i * row_height,
+                    canvas_width(canvas) - (show_scrollbar ? 9 : 1),
+                    row_height,
+                    5);
+                canvas_set_color(canvas, ColorWhite);
+            } else {
+                browser_draw_frame(canvas, i, show_scrollbar);
+            }
             if(scroll_counter < SCROLL_DELAY) {
                 scroll_counter = 0;
             } else {
@@ -624,6 +658,27 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
         } else {
             canvas_set_color(canvas, ColorBlack);
             scroll_counter = 0;
+        }
+
+        if(native) {
+            /* 10x10 icons doubled, name next to them. */
+            const int32_t y = row_top + i * row_height;
+            if(custom_icon_data) {
+                canvas_draw_bitmap_zoom(canvas, 5, y + 2, 10, 10, custom_icon_data, 2);
+            } else if((item_type == BrowserItemTypeFile) && (model->file_icon)) {
+                canvas_draw_icon_zoom(canvas, 5, y + 2, model->file_icon, 2);
+            } else if(BrowserItemIcons[item_type] != NULL) {
+                canvas_draw_icon_zoom(canvas, 5, y + 2, BrowserItemIcons[item_type], 2);
+            }
+            elements_scrollable_text_line(
+                canvas,
+                32,
+                y + 17,
+                canvas_width(canvas) - 32 - (show_scrollbar ? 14 : 6),
+                filename,
+                scroll_counter,
+                (model->item_idx != idx));
+            continue;
         }
 
         if(custom_icon_data) { //-V547
@@ -646,7 +701,9 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
             (model->item_idx != idx));
     }
 
-    if(show_scrollbar) {
+    if(show_scrollbar && native) {
+        elements_scrollbar(canvas, model->item_idx, model->item_cnt);
+    } else if(show_scrollbar) {
         elements_scrollbar_pos(
             canvas,
             126,
@@ -673,6 +730,9 @@ static void browser_draw_list(Canvas* canvas, FileBrowserModel* model) {
 
 static void file_browser_view_draw_callback(Canvas* canvas, void* _model) {
     FileBrowserModel* model = _model;
+
+    /* The layout follows the canvas the frame is actually drawn on. */
+    model->native = canvas_width(canvas) >= CANVAS_NATIVE_WIDTH;
 
     if(model->folder_loading) {
         browser_draw_loading(canvas, model);

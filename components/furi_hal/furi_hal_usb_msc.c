@@ -195,7 +195,7 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void* buff
     if(block_size == 0) return -1;
 
     /* TinyUSB calls us with (lba, offset, bufsize). offset is always 0 when
-     * CFG_TUD_MSC_BUFSIZE is a multiple of block_size, which we ensure (32768). */
+     * CFG_TUD_MSC_BUFSIZE is a multiple of block_size, which we ensure (8192). */
     if(offset != 0 || (bufsize % block_size) != 0) {
         FURI_LOG_E(
             TAG,

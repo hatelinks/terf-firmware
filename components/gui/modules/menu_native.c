@@ -1,0 +1,133 @@
+#include "menu_native.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "../terf_theme.h"
+
+/* 26 px header and four 36 px rows fill the 170 px panel. Moving the
+ * selection inside the window changes two rows and the counter only, so the
+ * panel gets a small partial update per wheel step. */
+#define HEADER_HEIGHT 26
+#define ROW_HEIGHT    36
+#define ROW_X         4
+#define ROW_WIDTH     (CANVAS_NATIVE_WIDTH - ROW_X - 12)
+#define ROW_BOX       (ROW_HEIGHT - 4)
+#define ICON_BOX      28
+#define ICON_X        (ROW_X + 8)
+#define LABEL_X       (ICON_X + ICON_BOX + 10)
+#define LABEL_WIDTH   (ROW_X + ROW_WIDTH - LABEL_X - 8)
+#define BAR_X         (CANVAS_NATIVE_WIDTH - 5)
+#define BAR_WIDTH     3
+
+size_t menu_native_top(size_t top, size_t selected, size_t count) {
+    if(count <= MENU_NATIVE_VISIBLE) return 0;
+    if(selected < top) return selected;
+    if(selected >= top + MENU_NATIVE_VISIBLE) return selected - MENU_NATIVE_VISIBLE + 1;
+    if(top > count - MENU_NATIVE_VISIBLE) return count - MENU_NATIVE_VISIBLE;
+    return top;
+}
+
+/* Draws text cut to width, ending in "..." when it does not fit. */
+static void menu_native_draw_fit(Canvas* canvas, int32_t x, int32_t y, const char* text) {
+    if(canvas_string_width(canvas, text) <= LABEL_WIDTH) {
+        canvas_draw_str(canvas, x, y, text);
+        return;
+    }
+    char buf[64];
+    size_t len = strlen(text);
+    if(len > sizeof(buf) - 4) len = sizeof(buf) - 4;
+    const size_t dots = canvas_string_width(canvas, "...");
+    while(len > 0) {
+        memcpy(buf, text, len);
+        buf[len] = '\0';
+        if(canvas_string_width(canvas, buf) + dots <= LABEL_WIDTH) break;
+        len--;
+    }
+    memcpy(buf + len, "...", 4);
+    canvas_draw_str(canvas, x, y, buf);
+}
+
+static void menu_native_draw_icon(Canvas* canvas, IconAnimation* icon, int32_t y) {
+    if(!icon) return;
+    const uint8_t width = icon_animation_get_width(icon);
+    const uint8_t height = icon_animation_get_height(icon);
+    /* Menu icons are 14x14 (Flipper) or 10x10 (apps): double them. Larger
+     * ones keep their size so they still fit the box. */
+    const uint8_t zoom = (width * 2 <= ICON_BOX && height * 2 <= ICON_BOX) ? 2 : 1;
+    const int32_t x = ICON_X + (ICON_BOX - width * zoom) / 2;
+    const int32_t top = y + (ROW_BOX - height * zoom) / 2;
+    canvas_draw_icon_animation_zoom(canvas, x, top, zoom, icon);
+}
+
+static void menu_native_draw_row(Canvas* canvas, const MenuNativeRow* row, int32_t y, bool selected) {
+    if(selected) {
+        canvas_set_color_rgb(canvas, TERF_THEME_PRIMARY);
+        canvas_draw_rbox(canvas, ROW_X, y, ROW_WIDTH, ROW_BOX, 6);
+    }
+
+    canvas_set_color_rgb(canvas, selected ? TERF_THEME_TEXT_SEL : TERF_THEME_TEXT);
+    menu_native_draw_icon(canvas, row->icon, y);
+
+    canvas_set_font(canvas, selected ? FontPrimary : FontSecondary);
+    menu_native_draw_fit(canvas, LABEL_X, y + ROW_BOX / 2 + 7, row->label);
+}
+
+void menu_native_draw(
+    Canvas* canvas,
+    const char* title,
+    const Icon* mark,
+    const MenuNativeRow* rows,
+    size_t visible,
+    size_t top,
+    size_t selected,
+    size_t count) {
+    canvas_clear_rgb(canvas, TERF_THEME_BACKGROUND);
+
+    int32_t title_x = ROW_X + 4;
+    if(mark) {
+        canvas_set_color_rgb(canvas, TERF_THEME_PRIMARY);
+        /* Transparent: clear pixels would take the UI theme color. */
+        canvas_set_bitmap_mode(canvas, true);
+        canvas_draw_icon(canvas, title_x, (HEADER_HEIGHT - 2 - icon_get_height(mark)) / 2, mark);
+        canvas_set_bitmap_mode(canvas, false);
+        title_x += icon_get_width(mark) + 6;
+    }
+    canvas_set_color_rgb(canvas, TERF_THEME_PRIMARY);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str(canvas, title_x, 19, title);
+
+    if(count) {
+        char counter[16];
+        snprintf(counter, sizeof(counter), "%u/%u", (unsigned)(selected + 1), (unsigned)count);
+        canvas_set_color_rgb(canvas, TERF_THEME_DIM);
+        canvas_set_font(canvas, FontBatteryPercent);
+        canvas_draw_str_aligned(
+            canvas, CANVAS_NATIVE_WIDTH - 8, 18, AlignRight, AlignBottom, counter);
+    }
+    canvas_set_color_rgb(canvas, TERF_THEME_SECONDARY);
+    canvas_draw_box(canvas, ROW_X, HEADER_HEIGHT - 3, CANVAS_NATIVE_WIDTH - 2 * ROW_X, 1);
+
+    if(!count) {
+        canvas_set_color_rgb(canvas, TERF_THEME_DIM);
+        canvas_set_font(canvas, FontSecondary);
+        canvas_draw_str(canvas, LABEL_X, HEADER_HEIGHT + 24, "Empty");
+        return;
+    }
+
+    for(size_t i = 0; i < visible && i < MENU_NATIVE_VISIBLE; i++) {
+        menu_native_draw_row(
+            canvas, &rows[i], HEADER_HEIGHT + i * ROW_HEIGHT, top + i == selected);
+    }
+
+    if(count > MENU_NATIVE_VISIBLE) {
+        const size_t track = MENU_NATIVE_VISIBLE * ROW_HEIGHT - 4;
+        size_t thumb = track * MENU_NATIVE_VISIBLE / count;
+        if(thumb < 8) thumb = 8;
+        const size_t offset = (track - thumb) * top / (count - MENU_NATIVE_VISIBLE);
+        canvas_set_color_rgb(canvas, TERF_THEME_TRACK);
+        canvas_draw_box(canvas, BAR_X, HEADER_HEIGHT, BAR_WIDTH, track);
+        canvas_set_color_rgb(canvas, TERF_THEME_SECONDARY);
+        canvas_draw_box(canvas, BAR_X, HEADER_HEIGHT + offset, BAR_WIDTH, thumb);
+    }
+}

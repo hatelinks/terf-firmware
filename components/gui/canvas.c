@@ -592,6 +592,41 @@ void canvas_draw_icon_animation_ex(
         IconRotation0);
 }
 
+void canvas_draw_icon_animation_zoom(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    uint8_t zoom,
+    IconAnimation* icon_animation) {
+    furi_check(canvas);
+    furi_check(icon_animation);
+    furi_check(zoom >= 1 && zoom <= 8);
+
+    x += canvas->offset_x;
+    y += canvas->offset_y;
+    uint8_t* icon_data = NULL;
+    compress_icon_decode(
+        canvas->compress_icon, icon_animation_get_data(icon_animation), &icon_data);
+
+    const int32_t width = icon_animation_get_width(icon_animation);
+    const int32_t height = icon_animation_get_height(icon_animation);
+    const int32_t stride = (width + 7) / 8;
+    for(int32_t row = 0; row < height; row++) {
+        const uint8_t* bits = icon_data + row * stride;
+        int32_t run = -1;
+        for(int32_t col = 0; col <= width; col++) {
+            const bool set = col < width && (bits[col / 8] >> (col % 8)) & 1;
+            if(set && run < 0) {
+                run = col;
+            } else if(!set && run >= 0) {
+                u8g2_DrawBox(
+                    canvas->active, x + run * zoom, y + row * zoom, (col - run) * zoom, zoom);
+                run = -1;
+            }
+        }
+    }
+}
+
 static void canvas_draw_u8g2_bitmap_int(
     u8g2_t* u8g2,
     u8g2_uint_t x,

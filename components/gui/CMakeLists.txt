@@ -23,6 +23,7 @@ idf_component_register(
         "modules/file_browser_worker.c"
         "modules/loading.c"
         "modules/menu.c"
+        "modules/menu_native.c"
         "modules/number_input.c"
         "modules/popup.c"
         "modules/submenu.c"

@@ -2,6 +2,7 @@
 
 #include "../canvas_i.h" // canvas_set_orientation, for the Vertical style
 #include "../elements.h"
+#include "menu_native.h"
 
 #include <assets_icons.h>
 #include <dolphin/dolphin.h>
@@ -13,6 +14,7 @@
 
 struct Menu {
     View* view;
+    bool native;
 
     FuriTimer* scroll_timer;
 };
@@ -35,6 +37,9 @@ typedef struct {
 
     size_t scroll_counter;
     size_t vertical_offset;
+
+    /* Drawn as the color list on the 320x170 canvas, see menu_set_native(). */
+    bool native;
 } MenuModel;
 
 static void menu_process_up(Menu* menu);
@@ -106,8 +111,36 @@ static size_t menu_scroll_counter(MenuModel* model, bool selected) {
     return scroll_counter;
 }
 
+static void menu_draw_native(Canvas* canvas, MenuModel* model) {
+    const size_t count = MenuItemArray_size(model->items);
+    const size_t top = menu_native_top(model->vertical_offset, model->position, count);
+    model->vertical_offset = top;
+
+    MenuNativeRow rows[MENU_NATIVE_VISIBLE];
+    FuriString* names[MENU_NATIVE_VISIBLE] = {0};
+    size_t visible = 0;
+    for(; visible < MENU_NATIVE_VISIBLE && top + visible < count; visible++) {
+        MenuItem* item = MenuItemArray_get(model->items, top + visible);
+        names[visible] = furi_string_alloc();
+        menu_get_name(item, names[visible], false);
+        rows[visible].label = furi_string_get_cstr(names[visible]);
+        rows[visible].icon = item->icon;
+    }
+
+    menu_native_draw(canvas, "TERF", NULL, rows, visible, top, model->position, count);
+
+    for(size_t i = 0; i < visible; i++) {
+        furi_string_free(names[i]);
+    }
+}
+
 static void menu_draw_callback(Canvas* canvas, void* _model) {
     MenuModel* model = _model;
+
+    if(model->native && canvas_is_native(canvas)) {
+        menu_draw_native(canvas, model);
+        return;
+    }
 
     canvas_clear(canvas);
 
@@ -626,6 +659,12 @@ static void menu_scroll_timer_callback(void* context) {
 
 static void menu_enter(void* context) {
     Menu* menu = context;
+    /* The color list is static: no icon animation and no marquee, so it is
+     * redrawn only when the selection moves. */
+    if(menu->native) {
+        with_view_model(menu->view, MenuModel * model, { model->scroll_counter = 0; }, true);
+        return;
+    }
     with_view_model(
         menu->view,
         MenuModel * model,
@@ -694,6 +733,16 @@ void menu_free(Menu* menu) {
 View* menu_get_view(Menu* menu) {
     furi_check(menu);
     return menu->view;
+}
+
+void menu_set_native(Menu* menu, bool native) {
+    furi_check(menu);
+    /* The color list replaces the List style only. The other styles are
+     * 128x64 layouts and stay on the compatibility layer. */
+    native = native && momentum_settings.menu_style == MenuStyleList;
+    menu->native = native;
+    view_set_native(menu->view, native);
+    with_view_model(menu->view, MenuModel * model, { model->native = native; }, true);
 }
 
 void menu_add_item(
@@ -779,8 +828,10 @@ static void menu_set_position(Menu* menu, size_t position) {
                 MenuItem* item = MenuItemArray_get(model->items, model->position);
                 icon_animation_stop(item->icon);
 
-                item = MenuItemArray_get(model->items, position);
-                icon_animation_start(item->icon);
+                if(!model->native) {
+                    item = MenuItemArray_get(model->items, position);
+                    icon_animation_start(item->icon);
+                }
 
                 model->position = position;
             }

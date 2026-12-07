@@ -8,6 +8,8 @@
 #include <boot_console.h>
 
 #include "preview_host.h"
+#include "preview_icons.h"
+#include "modules/menu_native.h"
 #include "views/desktop_home_draw.h"
 #include "views/desktop_quick_draw.h"
 
@@ -107,6 +109,66 @@ int main(int argc, char** argv) {
     desktop_quick_draw_spi_test(canvas, 8);
     canvas_commit(canvas);
     preview_save(out(dir, "spi_test"));
+
+    // Main menu: the color list.
+    const Icon* menu_icons[] = {
+        &preview_I_Apps_10px,
+        &preview_A_Sub1ghz_14,
+        &preview_A_NFC_14,
+        &preview_A_Infrared_14,
+        &preview_A_GPIO_14,
+        &preview_A_BadUsb_14,
+        &preview_A_FileManager_14,
+        &preview_A_Plugins_14,
+        &preview_A_Settings_14,
+    };
+    const char* menu_labels[] = {
+        "Applications",
+        "Sub-GHz",
+        "NFC",
+        "Infrared",
+        "GPIO",
+        "Bad USB",
+        "Archive",
+        "A very long application name that does not fit",
+        "Settings",
+    };
+    const size_t menu_count = COUNT_OF(menu_labels);
+    MenuNativeRow menu_all[COUNT_OF(menu_labels)];
+    for(size_t i = 0; i < menu_count; i++) {
+        menu_all[i].label = menu_labels[i];
+        menu_all[i].icon = preview_icon_animation(menu_icons[i]);
+    }
+
+    size_t menu_top = menu_native_top(0, 0, menu_count);
+    preview_begin(canvas, true);
+    menu_native_draw(canvas, "TERF", NULL, menu_all, MENU_NATIVE_VISIBLE, menu_top, 0, menu_count);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu"));
+
+    // One wheel step inside the window: two rows and the counter are sent.
+    preview_begin(canvas, true);
+    menu_native_draw(canvas, "TERF", NULL, menu_all, MENU_NATIVE_VISIBLE, menu_top, 1, menu_count);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_step"));
+    assert(preview_last_sent_pixels() > 0);
+    assert(preview_last_sent_pixels() <= CANVAS_NATIVE_WIDTH * (2 * 36 + 26));
+
+    // Past the window the list scrolls by one row.
+    menu_top = menu_native_top(menu_top, 4, menu_count);
+    assert(menu_top == 1);
+    menu_top = menu_native_top(menu_top, 7, menu_count);
+    assert(menu_top == 4);
+    preview_begin(canvas, true);
+    menu_native_draw(
+        canvas, "TERF", NULL, &menu_all[menu_top], MENU_NATIVE_VISIBLE, menu_top, 7, menu_count);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_long_label"));
+
+    // Wrapping from the last row to the first jumps back to the top.
+    assert(menu_native_top(menu_top, 0, menu_count) == 0);
+    assert(menu_native_top(0, 8, menu_count) == 5);
+    assert(menu_native_top(3, 1, 3) == 0);
 
     // Compatibility layer: a 128x64 frame scaled to the panel.
     preview_begin(canvas, false);

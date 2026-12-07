@@ -290,6 +290,25 @@ void canvas_draw_icon_animation_ex(
     int32_t height_scale,
     IconAnimation* icon_animation);
 
+/** Draw the current animation frame enlarged by a whole factor.
+ *
+ * Each icon pixel becomes a zoom x zoom block and every run of set pixels in
+ * a row is drawn as one box, so a 14x14 icon at zoom 2 costs a few dozen
+ * boxes. Clear pixels are not drawn.
+ *
+ * @param      canvas          Canvas instance
+ * @param      x               x coordinate
+ * @param      y               y coordinate
+ * @param      zoom            scale factor, 1..8
+ * @param      icon_animation  IconAnimation instance
+ */
+void canvas_draw_icon_animation_zoom(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    uint8_t zoom,
+    IconAnimation* icon_animation);
+
 /** Draw icon at position defined by x,y.
  *
  * @param      canvas  Canvas instance

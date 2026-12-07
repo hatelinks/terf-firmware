@@ -38,6 +38,16 @@ void menu_free(Menu* menu);
  */
 View* menu_get_view(Menu* menu);
 
+/** Draw the menu as the color list on the 320x170 canvas
+ *
+ * Applies while the menu style is List; other styles keep their 128x64
+ * layout. Call before the view is shown.
+ *
+ * @param      menu    Menu instance
+ * @param      native  true for the color list
+ */
+void menu_set_native(Menu* menu, bool native);
+
 /** Add item to menu
  *
  * @param      menu      Menu instance

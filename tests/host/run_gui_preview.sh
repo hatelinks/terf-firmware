@@ -28,6 +28,7 @@ ${CC:-cc} -std=gnu11 -O1 -g -fsanitize=address,undefined -DPERF_OVERLAY_DISABLED
     "$U8G2/u8x8_setup.c" \
     "$REPO/applications/services/desktop/views/desktop_home_draw.c" \
     "$REPO/applications/services/desktop/views/desktop_quick_draw.c" \
+    "$REPO/components/gui/modules/menu_native.c" \
     "$REPO/tests/host/gui_preview/preview_host.c" \
     "$REPO/tests/host/gui_preview/preview_main.c" \
     -o "$BIN"

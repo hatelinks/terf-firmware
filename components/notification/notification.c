@@ -795,7 +795,7 @@ const uint16_t ui_color_value[UI_COLOR_SPECTRUM_INDEX] = {
     UI_RGB(0xFF, 0x1D, 0xCE), /* Magenta — matches LED preset */
     UI_RGB(0xFF, 0xFF, 0x00), /* Yellow */
     UI_RGB(0xFF, 0xFF, 0xFF), /* White */
-    UI_RGB(0x8F, 0x00, 0xFF), /* Purple — matches LED preset */
+    UI_RGB(0xA0, 0x20, 0xF0), /* Purple: redder than the LED preset, which reads blue on this panel */
 };
 
 /* Inline RGB888→RGB565+byte-swap for the spectrum tick (avoids macro re-eval). */

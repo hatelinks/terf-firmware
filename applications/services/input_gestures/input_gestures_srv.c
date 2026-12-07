@@ -201,6 +201,44 @@ static bool write_bmp(File* file, const uint8_t* frame) {
     return true;
 }
 
+/* 24-bit BMP of a native color frame (RGB565, bytes swapped). */
+static bool write_bmp_native(File* file, const uint16_t* frame) {
+    const uint32_t row_bytes = CANVAS_NATIVE_WIDTH * 3; /* 960, 4-byte aligned */
+    const uint32_t data_offset = 14 + 40;
+    uint8_t header[14 + 40] = {0};
+
+    header[0] = 'B';
+    header[1] = 'M';
+    put_le32(header + 2, data_offset + row_bytes * CANVAS_NATIVE_HEIGHT);
+    put_le32(header + 10, data_offset);
+    put_le32(header + 14, 40);
+    put_le32(header + 18, CANVAS_NATIVE_WIDTH);
+    put_le32(header + 22, CANVAS_NATIVE_HEIGHT); /* bottom-up rows */
+    put_le16(header + 26, 1);
+    put_le16(header + 28, 24);
+    put_le32(header + 34, row_bytes * CANVAS_NATIVE_HEIGHT);
+
+    if(storage_file_write(file, header, sizeof(header)) != sizeof(header)) return false;
+
+    uint8_t* row = malloc(row_bytes);
+    bool ok = true;
+    for(int32_t y = CANVAS_NATIVE_HEIGHT - 1; ok && y >= 0; y--) {
+        const uint16_t* src = &frame[y * CANVAS_NATIVE_WIDTH];
+        for(uint32_t x = 0; x < CANVAS_NATIVE_WIDTH; x++) {
+            const uint16_t v = (uint16_t)((src[x] << 8) | (src[x] >> 8));
+            const uint8_t r = (v >> 11) & 0x1F;
+            const uint8_t g = (v >> 5) & 0x3F;
+            const uint8_t b = v & 0x1F;
+            row[x * 3 + 0] = (uint8_t)((b << 3) | (b >> 2));
+            row[x * 3 + 1] = (uint8_t)((g << 2) | (g >> 4));
+            row[x * 3 + 2] = (uint8_t)((r << 3) | (r >> 2));
+        }
+        ok = storage_file_write(file, row, row_bytes) == row_bytes;
+    }
+    free(row);
+    return ok;
+}
+
 static void take_screenshot(InputGestures* app) {
     size_t size = gui_get_framebuffer_size(app->gui);
     if(size < FRAME_W * FRAME_H / 8) {
@@ -208,10 +246,16 @@ static void take_screenshot(InputGestures* app) {
         return;
     }
     uint8_t* frame = malloc(size);
+    uint16_t* native_frame = NULL;
     if(!gui_get_frame_snapshot(app->gui, frame, size)) {
-        free(frame);
-        set_notice(app, "Screenshot failed");
-        return;
+        /* No mono frame: the screen is drawn on the color canvas. */
+        native_frame = malloc(CANVAS_NATIVE_WIDTH * CANVAS_NATIVE_HEIGHT * sizeof(uint16_t));
+        if(!gui_get_native_snapshot(app->gui, native_frame)) {
+            free(native_frame);
+            free(frame);
+            set_notice(app, "Screenshot failed");
+            return;
+        }
     }
 
     Storage* storage = furi_record_open(RECORD_STORAGE);
@@ -240,13 +284,14 @@ static void take_screenshot(InputGestures* app) {
 
         File* file = storage_file_alloc(storage);
         if(storage_file_open(file, path, FSAM_WRITE, FSOM_CREATE_ALWAYS)) {
-            ok = write_bmp(file, frame);
+            ok = native_frame ? write_bmp_native(file, native_frame) : write_bmp(file, frame);
         }
         storage_file_close(file);
         storage_file_free(file);
         if(ok) FURI_LOG_I(TAG, "Screenshot %s", path);
     }
     furi_record_close(RECORD_STORAGE);
+    free(native_frame);
     free(frame);
 
     set_notice(app, ok ? "Screenshot saved" : "Screenshot: no SD");

@@ -18,6 +18,7 @@
 #include <m-dict.h>
 
 #include <bt/bt_service/bt.h>
+#include <notification/notification_messages.h>
 
 #define TAG "RpcSrv"
 
@@ -350,6 +351,22 @@ static int32_t rpc_session_worker(void* context) {
     return 0;
 }
 
+/* While a host talks to the device the screen stays on and idle sleep is
+ * held off, so a transfer is never cut by the idle timers. */
+static void rpc_session_keep_awake(bool awake) {
+    NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
+    notification_message(
+        notification,
+        awake ? &sequence_display_backlight_enforce_on :
+                &sequence_display_backlight_enforce_auto);
+    furi_record_close(RECORD_NOTIFICATION);
+    if(awake) {
+        furi_hal_power_insomnia_enter();
+    } else {
+        furi_hal_power_insomnia_exit();
+    }
+}
+
 static void rpc_session_thread_pending_callback(void* context, uint32_t arg) {
     UNUSED(arg);
     RpcSession* session = (RpcSession*)context;
@@ -374,6 +391,8 @@ static void rpc_session_thread_pending_callback(void* context, uint32_t arg) {
     furi_thread_join(session->thread);
     furi_thread_free(session->thread);
     free(session);
+
+    rpc_session_keep_awake(false);
 }
 
 static void
@@ -422,6 +441,7 @@ RpcSession* rpc_session_open(Rpc* rpc, RpcOwner owner) {
     furi_thread_set_state_context(session->thread, session);
     furi_thread_set_state_callback(session->thread, rpc_session_thread_state_callback);
 
+    rpc_session_keep_awake(true);
     furi_thread_start(session->thread);
 
     return session;

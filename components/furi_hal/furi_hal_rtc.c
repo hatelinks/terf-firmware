@@ -1,5 +1,7 @@
 #include "furi_hal_rtc.h"
 
+#include <furi.h>
+
 #include <esp_attr.h>
 #include <esp_private/esp_clk.h>
 #include <esp_sleep.h>
@@ -15,6 +17,15 @@
 #define FURI_HAL_RTC_LOCALE_MAGIC 0x4C
 #define FURI_HAL_RTC_LOCALE_VERSION 2
 #define FURI_HAL_RTC_LOCALE_VERSION_LEGACY 1
+/* System registers that Flipper keeps in RTC backup registers across a
+ * reboot: flags (Stealth, Debug, Lock, Hand Orient, ...), PIN and log setup.
+ * The ESP32 has no such registers, so they are stored like the locale. */
+#define FURI_HAL_RTC_REGS_PATH    "/int/.system_regs.settings"
+#define FURI_HAL_RTC_REGS_MAGIC   0x52
+#define FURI_HAL_RTC_REGS_VERSION 1
+/* One-shot requests that must not survive the reboot that serves them. */
+#define FURI_HAL_RTC_FLAGS_VOLATILE (FuriHalRtcFlagStorageFormatInternal | FuriHalRtcFlagC2Update)
+
 #define FURI_HAL_RTC_TIMEZONE_MINUTES_MIN (-12 * 60)
 #define FURI_HAL_RTC_TIMEZONE_MINUTES_MAX (14 * 60)
 
@@ -93,6 +104,60 @@ static void furi_hal_rtc_apply_timezone(void) {
     }
 
     if(setenv("TZ", timezone, 1) == 0) tzset();
+}
+
+typedef struct {
+    uint32_t flags;
+    uint32_t pin_fails;
+    uint32_t pin_value;
+    uint8_t log_level;
+    uint8_t log_device;
+    uint8_t log_baud_rate;
+    uint8_t heap_track_mode;
+} FuriHalRtcRegsSettings;
+
+/* Set once the stored registers are loaded; earlier writes stay in RAM. */
+static bool furi_hal_rtc_regs_ready = false;
+
+static void furi_hal_rtc_save_regs(void) {
+    if(!furi_hal_rtc_regs_ready) return;
+    const FuriHalRtcRegsSettings regs = {
+        .flags = furi_hal_rtc.flags & ~FURI_HAL_RTC_FLAGS_VOLATILE,
+        .pin_fails = furi_hal_rtc.pin_fails,
+        .pin_value = furi_hal_rtc.pin_value,
+        .log_level = furi_hal_rtc.log_level,
+        .log_device = (uint8_t)furi_hal_rtc.log_device,
+        .log_baud_rate = (uint8_t)furi_hal_rtc.log_baud_rate,
+        .heap_track_mode = (uint8_t)furi_hal_rtc.heap_track_mode,
+    };
+    saved_struct_save(
+        FURI_HAL_RTC_REGS_PATH,
+        &regs,
+        sizeof(regs),
+        FURI_HAL_RTC_REGS_MAGIC,
+        FURI_HAL_RTC_REGS_VERSION);
+}
+
+static void furi_hal_rtc_load_regs(void) {
+    FuriHalRtcRegsSettings regs;
+    if(saved_struct_load(
+           FURI_HAL_RTC_REGS_PATH,
+           &regs,
+           sizeof(regs),
+           FURI_HAL_RTC_REGS_MAGIC,
+           FURI_HAL_RTC_REGS_VERSION)) {
+        /* Keep one-shot flags raised before the load (this boot only). */
+        furi_hal_rtc.flags = (furi_hal_rtc.flags & FURI_HAL_RTC_FLAGS_VOLATILE) |
+                             (regs.flags & ~FURI_HAL_RTC_FLAGS_VOLATILE);
+        furi_hal_rtc.pin_fails = regs.pin_fails;
+        furi_hal_rtc.pin_value = regs.pin_value;
+        furi_hal_rtc.log_level = regs.log_level <= FuriLogLevelTrace ? regs.log_level : 0;
+        furi_hal_rtc.log_device = (FuriHalRtcLogDevice)regs.log_device;
+        furi_hal_rtc.log_baud_rate = (FuriHalRtcLogBaudRate)regs.log_baud_rate;
+        furi_hal_rtc.heap_track_mode = (FuriHalRtcHeapTrackMode)regs.heap_track_mode;
+    }
+    furi_hal_rtc_regs_ready = true;
+    furi_log_set_level((FuriLogLevel)furi_hal_rtc.log_level);
 }
 
 static void furi_hal_rtc_save_locale(void) {
@@ -316,6 +381,7 @@ void furi_hal_rtc_init(void) {
      * initialized immediately before this call, so restore their equivalent. */
     furi_hal_rtc_load_locale();
     furi_hal_rtc_apply_timezone();
+    furi_hal_rtc_load_regs();
 }
 
 void furi_hal_rtc_prepare_for_shutdown(void) {
@@ -336,10 +402,13 @@ void furi_hal_rtc_reset_registers(void) {
     furi_hal_rtc.pin_fails = 0;
     furi_hal_rtc.pin_value = 0;
     furi_hal_rtc.boot_mode = FuriHalRtcBootModeNormal;
+    furi_hal_rtc_save_regs();
 }
 
 void furi_hal_rtc_set_log_level(uint8_t level) {
     furi_hal_rtc.log_level = level;
+    furi_log_set_level((FuriLogLevel)level);
+    furi_hal_rtc_save_regs();
 }
 
 uint8_t furi_hal_rtc_get_log_level(void) {
@@ -348,6 +417,7 @@ uint8_t furi_hal_rtc_get_log_level(void) {
 
 void furi_hal_rtc_set_log_device(FuriHalRtcLogDevice device) {
     furi_hal_rtc.log_device = device;
+    furi_hal_rtc_save_regs();
 }
 
 FuriHalRtcLogDevice furi_hal_rtc_get_log_device(void) {
@@ -356,6 +426,7 @@ FuriHalRtcLogDevice furi_hal_rtc_get_log_device(void) {
 
 void furi_hal_rtc_set_log_baud_rate(FuriHalRtcLogBaudRate baud_rate) {
     furi_hal_rtc.log_baud_rate = baud_rate;
+    furi_hal_rtc_save_regs();
 }
 
 FuriHalRtcLogBaudRate furi_hal_rtc_get_log_baud_rate(void) {
@@ -371,7 +442,9 @@ uint32_t furi_hal_rtc_get_fault_data(void) {
 }
 
 void furi_hal_rtc_set_pin_fails(uint32_t value) {
+    if(furi_hal_rtc.pin_fails == value) return;
     furi_hal_rtc.pin_fails = value;
+    furi_hal_rtc_save_regs();
 }
 
 uint32_t furi_hal_rtc_get_pin_fails(void) {
@@ -379,7 +452,9 @@ uint32_t furi_hal_rtc_get_pin_fails(void) {
 }
 
 void furi_hal_rtc_set_pin_value(uint32_t value) {
+    if(furi_hal_rtc.pin_value == value) return;
     furi_hal_rtc.pin_value = value;
+    furi_hal_rtc_save_regs();
 }
 
 uint32_t furi_hal_rtc_get_pin_value(void) {
@@ -391,11 +466,15 @@ bool furi_hal_rtc_is_flag_set(FuriHalRtcFlag flag) {
 }
 
 void furi_hal_rtc_set_flag(FuriHalRtcFlag flag) {
+    if((furi_hal_rtc.flags & flag) == (uint32_t)flag) return;
     furi_hal_rtc.flags |= flag;
+    furi_hal_rtc_save_regs();
 }
 
 void furi_hal_rtc_reset_flag(FuriHalRtcFlag flag) {
+    if((furi_hal_rtc.flags & flag) == 0) return;
     furi_hal_rtc.flags &= ~flag;
+    furi_hal_rtc_save_regs();
 }
 
 FuriHalRtcBootMode furi_hal_rtc_get_boot_mode(void) {
@@ -412,6 +491,7 @@ FuriHalRtcHeapTrackMode furi_hal_rtc_get_heap_track_mode(void) {
 
 void furi_hal_rtc_set_heap_track_mode(FuriHalRtcHeapTrackMode mode) {
     furi_hal_rtc.heap_track_mode = mode;
+    furi_hal_rtc_save_regs();
 }
 
 void furi_hal_rtc_get_datetime(DateTime* datetime) {

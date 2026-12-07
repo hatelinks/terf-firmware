@@ -1,4 +1,5 @@
 #include "settings_core.h"
+#include "theme.h"
 
 #include <string.h>
 
@@ -59,6 +60,9 @@ const MomentumSettingsEntry momentum_settings_entries[] = {
     ENTRY_BOOL(wifi_probe_pcap, false),
     ENTRY_BOOL(wardriving, false),
     ENTRY_BOOL(smb_browser, false),
+    ENTRY_UINT(theme_primary, 0, 0xFFFF, TERF_THEME_PRIMARY_DEFAULT),
+    ENTRY_UINT(theme_secondary, 0, 0xFFFF, TERF_THEME_SECONDARY_DEFAULT),
+    ENTRY_UINT(theme_background, 0, 0xFFFF, TERF_THEME_BACKGROUND_DEFAULT),
 };
 
 const size_t momentum_settings_entry_count =

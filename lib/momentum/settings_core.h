@@ -84,6 +84,10 @@ typedef struct {
     bool wifi_probe_pcap;
     bool wardriving;
     bool smb_browser;
+    /* Colors of the native screens, RGB565 like Bruce's theme (see theme.h). */
+    uint32_t theme_primary;
+    uint32_t theme_secondary;
+    uint32_t theme_background;
 } MomentumSettings;
 
 /* Every persisted setting is described once, in momentum_settings_entries.
@@ -116,7 +120,7 @@ typedef struct {
 /* Tripwire: adding a field to MomentumSettings without adding its table row
  * would leave it unsaved and invisible to change detection. Bump this only
  * together with the corresponding momentum_settings_entries row. */
-#define MOMENTUM_SETTINGS_ENTRY_COUNT 35
+#define MOMENTUM_SETTINGS_ENTRY_COUNT 38
 
 extern const MomentumSettingsEntry momentum_settings_entries[];
 extern const size_t momentum_settings_entry_count;

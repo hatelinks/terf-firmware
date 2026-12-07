@@ -35,6 +35,7 @@ if not exist "%REPO%\build_host" mkdir "%REPO%\build_host"
 cl /nologo /std:c17 /W4 /WX /D_CRT_SECURE_NO_WARNINGS /I "%REPO%\lib" ^
     "%REPO%\tests\host\momentum_core_test.c" ^
     "%REPO%\lib\momentum\settings_core.c" ^
+    "%REPO%\lib\momentum\theme.c" ^
     /Fe:"%REPO%\build_host\momentum_core_test.exe" ^
     /Fo:"%REPO%\build_host\\"
 if errorlevel 1 exit /b %errorlevel%

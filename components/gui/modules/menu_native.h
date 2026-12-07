@@ -10,6 +10,8 @@
 #include "../canvas.h"
 #include "../icon_animation.h"
 
+#include <momentum/theme.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -27,6 +29,12 @@ typedef struct {
     const char* label;
     IconAnimation* icon;
 } MenuNativeRow;
+
+/** Colors for the next draws. Until this is called the Bruce default is used.
+ *
+ * @param      theme     base colors, RGB565
+ */
+void menu_native_set_theme(const TerfTheme* theme);
 
 /** Keep the selected row inside the visible window.
  *

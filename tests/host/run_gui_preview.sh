@@ -13,6 +13,7 @@ ${CC:-cc} -std=gnu11 -O1 -g -fsanitize=address,undefined -DPERF_OVERLAY_DISABLED
     -I"$REPO/tests/host/gui_preview" \
     -I"$REPO/components/gui" \
     -I"$REPO/components" \
+    -I"$REPO/lib" \
     -I"$REPO/components/u8g2" \
     -I"$REPO/components/mlib" \
     -I"$REPO/components/furi_hal" \
@@ -29,6 +30,7 @@ ${CC:-cc} -std=gnu11 -O1 -g -fsanitize=address,undefined -DPERF_OVERLAY_DISABLED
     "$REPO/applications/services/desktop/views/desktop_home_draw.c" \
     "$REPO/applications/services/desktop/views/desktop_quick_draw.c" \
     "$REPO/components/gui/modules/menu_native.c" \
+    "$REPO/lib/momentum/theme.c" \
     "$REPO/tests/host/gui_preview/preview_host.c" \
     "$REPO/tests/host/gui_preview/preview_main.c" \
     -o "$BIN"

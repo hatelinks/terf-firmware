@@ -118,6 +118,13 @@ static void menu_draw_native(Canvas* canvas, MenuModel* model) {
     const size_t top = menu_native_top(model->vertical_offset, model->position, count);
     model->vertical_offset = top;
 
+    const TerfTheme theme = {
+        momentum_settings.theme_primary,
+        momentum_settings.theme_secondary,
+        momentum_settings.theme_background,
+    };
+    menu_native_set_theme(&theme);
+
     MenuNativeRow rows[MENU_NATIVE_VISIBLE];
     FuriString* names[MENU_NATIVE_VISIBLE] = {0};
     size_t visible = 0;

@@ -3,7 +3,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "../terf_theme.h"
 
 /* 26 px header and four 36 px rows fill the 170 px panel. Moving the
  * selection inside the window changes two rows and the counter only, so the
@@ -19,6 +18,26 @@
 #define LABEL_WIDTH   (ROW_X + ROW_WIDTH - LABEL_X - 8)
 #define BAR_X         (CANVAS_NATIVE_WIDTH - 5)
 #define BAR_WIDTH     3
+
+static TerfThemePalette menu_native_palette;
+static bool menu_native_palette_set = false;
+
+void menu_native_set_theme(const TerfTheme* theme) {
+    terf_theme_palette(theme, &menu_native_palette);
+    menu_native_palette_set = true;
+}
+
+static const TerfThemePalette* menu_native_colors(void) {
+    if(!menu_native_palette_set) {
+        const TerfTheme theme = {
+            TERF_THEME_PRIMARY_DEFAULT,
+            TERF_THEME_SECONDARY_DEFAULT,
+            TERF_THEME_BACKGROUND_DEFAULT,
+        };
+        menu_native_set_theme(&theme);
+    }
+    return &menu_native_palette;
+}
 
 size_t menu_native_top(size_t top, size_t selected, size_t count) {
     if(count <= MENU_NATIVE_VISIBLE) return 0;
@@ -77,12 +96,13 @@ static size_t menu_native_draw_row(
     int32_t y,
     bool selected,
     uint32_t ticks) {
+    const TerfThemePalette* colors = menu_native_colors();
     if(selected) {
-        canvas_set_color_rgb(canvas, TERF_THEME_PRIMARY);
+        canvas_set_color_rgb(canvas, colors->primary);
         canvas_draw_rbox(canvas, ROW_X, y, ROW_WIDTH, ROW_BOX, 6);
     }
 
-    canvas_set_color_rgb(canvas, selected ? TERF_THEME_TEXT_SEL : TERF_THEME_TEXT);
+    canvas_set_color_rgb(canvas, selected ? colors->text_sel : colors->text);
     menu_native_draw_icon(canvas, row->icon, y);
 
     canvas_set_font(canvas, selected ? FontPrimary : FontSecondary);
@@ -112,34 +132,35 @@ size_t menu_native_draw(
     size_t selected,
     size_t count,
     uint32_t ticks) {
-    canvas_clear_rgb(canvas, TERF_THEME_BACKGROUND);
+    const TerfThemePalette* colors = menu_native_colors();
+    canvas_clear_rgb(canvas, colors->background);
 
     int32_t title_x = ROW_X + 4;
     if(mark) {
-        canvas_set_color_rgb(canvas, TERF_THEME_PRIMARY);
+        canvas_set_color_rgb(canvas, colors->primary);
         /* Transparent: clear pixels would take the UI theme color. */
         canvas_set_bitmap_mode(canvas, true);
         canvas_draw_icon(canvas, title_x, (HEADER_HEIGHT - 2 - icon_get_height(mark)) / 2, mark);
         canvas_set_bitmap_mode(canvas, false);
         title_x += icon_get_width(mark) + 6;
     }
-    canvas_set_color_rgb(canvas, TERF_THEME_PRIMARY);
+    canvas_set_color_rgb(canvas, colors->primary);
     canvas_set_font(canvas, FontPrimary);
     canvas_draw_str(canvas, title_x, 19, title);
 
     if(count) {
         char counter[16];
         snprintf(counter, sizeof(counter), "%u/%u", (unsigned)(selected + 1), (unsigned)count);
-        canvas_set_color_rgb(canvas, TERF_THEME_DIM);
+        canvas_set_color_rgb(canvas, colors->dim);
         canvas_set_font(canvas, FontBatteryPercent);
         canvas_draw_str_aligned(
             canvas, CANVAS_NATIVE_WIDTH - 8, 18, AlignRight, AlignBottom, counter);
     }
-    canvas_set_color_rgb(canvas, TERF_THEME_SECONDARY);
+    canvas_set_color_rgb(canvas, colors->secondary);
     canvas_draw_box(canvas, ROW_X, HEADER_HEIGHT - 3, CANVAS_NATIVE_WIDTH - 2 * ROW_X, 1);
 
     if(!count) {
-        canvas_set_color_rgb(canvas, TERF_THEME_DIM);
+        canvas_set_color_rgb(canvas, colors->dim);
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_str(canvas, LABEL_X, HEADER_HEIGHT + 24, "Empty");
         return 0;
@@ -158,9 +179,9 @@ size_t menu_native_draw(
         size_t thumb = track * MENU_NATIVE_VISIBLE / count;
         if(thumb < 8) thumb = 8;
         const size_t offset = (track - thumb) * top / (count - MENU_NATIVE_VISIBLE);
-        canvas_set_color_rgb(canvas, TERF_THEME_TRACK);
+        canvas_set_color_rgb(canvas, colors->track);
         canvas_draw_box(canvas, BAR_X, HEADER_HEIGHT, BAR_WIDTH, track);
-        canvas_set_color_rgb(canvas, TERF_THEME_SECONDARY);
+        canvas_set_color_rgb(canvas, colors->secondary);
         canvas_draw_box(canvas, BAR_X, HEADER_HEIGHT + offset, BAR_WIDTH, thumb);
     }
     return overflow;

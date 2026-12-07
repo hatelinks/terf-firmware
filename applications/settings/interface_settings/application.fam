@@ -3,7 +3,7 @@ App(
     name="Interface",
     apptype=FlipperAppType.SETTINGS,
     entry_point="interface_settings_app",
-    requires=["gui", "power", "desktop"],
-    stack_size=1 * 1024,
+    requires=["gui", "power", "desktop", "dialogs", "notification", "storage"],
+    stack_size=2 * 1024,
     order=75,
 )

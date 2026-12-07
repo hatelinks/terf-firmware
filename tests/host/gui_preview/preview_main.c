@@ -213,6 +213,21 @@ int main(int argc, char** argv) {
     canvas_commit(canvas);
     preview_save(out(dir, "menu_scroll_end"));
 
+    // Other themes: the colors come from the settings, text stays readable.
+    for(size_t i = 0; i < terf_theme_preset_count; i++) {
+        const char* name = terf_theme_presets[i].name;
+        if(strcmp(name, "Cyan") && strcmp(name, "Paper")) continue;
+        menu_native_set_theme(&terf_theme_presets[i].theme);
+        preview_begin(canvas, true);
+        menu_native_draw(
+            canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, 0, 0, menu_count, 0);
+        canvas_commit(canvas);
+        char file[32];
+        snprintf(file, sizeof(file), "menu_theme_%s", name);
+        preview_save(out(dir, file));
+    }
+    menu_native_set_theme(&terf_theme_presets[0].theme);
+
     // Wrapping from the last row to the first jumps back to the top.
     assert(menu_native_top(menu_top, 0, menu_count) == 0);
     assert(menu_native_top(0, 8, menu_count) == 5);

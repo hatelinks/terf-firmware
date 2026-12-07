@@ -21,6 +21,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 FAP_OUT = os.path.join(ROOT, "build_t_embed", "fap")
 FAP_TYPES = ("EXTERNAL", "MENUEXTERNAL")
 
+# Built by hand with extra steps buildFap.sh does not do (generated icon
+# headers, relaxed warnings); their prebuilt .fap is kept as is.
+KEEP_PREBUILT = {"totp", "wmbuster", "flipper_xremote"}
+
 
 def app_dirs():
     """appid -> source folder, for apps that build as a .fap."""
@@ -47,7 +51,7 @@ def main():
             if name.endswith(".fap"):
                 appid = name[:-4]
                 app_dir = sources.get(appid)
-                if not app_dir:
+                if not app_dir or appid in KEEP_PREBUILT:
                     kept.append(info.filename)
                 else:
                     built = os.path.join(FAP_OUT, name)

@@ -466,8 +466,11 @@ static bool notification_load_settings(NotificationApp* app) {
     } else {
         FURI_LOG_W(TAG, "LOAD failed — using defaults");
     }
-    /* Sanity: never let a 0ms delay sneak through and instantly blank the screen. */
-    if(app->settings.display_off_delay_ms < 2000) app->settings.display_off_delay_ms = 2000;
+    /* 0 is "Always ON". Only a stray non-zero value below the shortest
+     * menu entry is raised, so it cannot blank the screen instantly. */
+    if(app->settings.display_off_delay_ms > 0 && app->settings.display_off_delay_ms < 2000) {
+        app->settings.display_off_delay_ms = 2000;
+    }
 
     /* Sanity: a black "UI Background" with black text makes every classic
      * screen unreadable, including this settings menu. Self-heal on load only

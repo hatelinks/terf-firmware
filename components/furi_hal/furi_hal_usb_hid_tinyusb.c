@@ -234,16 +234,16 @@ bool furi_hal_usb_hid_backend_start(const FuriHalUsbHidConfig* cfg) {
         s_state_mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     }
 
-    const char* manuf = (cfg && cfg->manuf[0]) ? cfg->manuf : "Flipper Devices Inc.";
+    const char* manuf = (cfg && cfg->manuf[0]) ? cfg->manuf : "TERF";
     const char* product =
         (cfg && cfg->product[0]) ? cfg->product : furi_hal_version_get_name_ptr();
-    if(!product || !product[0]) product = "Flipper Zero";
+    if(!product || !product[0]) product = "TERF";
     uint16_t vid = (cfg && cfg->vid) ? (uint16_t)cfg->vid : HID_VID_DEFAULT;
     uint16_t pid = (cfg && cfg->pid) ? (uint16_t)cfg->pid : HID_PID_DEFAULT;
 
     snprintf(s_manuf, sizeof(s_manuf), "%s", manuf);
     snprintf(s_product, sizeof(s_product), "%s", product);
-    snprintf(s_serial, sizeof(s_serial), "FZESP32");
+    snprintf(s_serial, sizeof(s_serial), "TERF");
 
     hid_device_descriptor.idVendor = vid;
     hid_device_descriptor.idProduct = pid;

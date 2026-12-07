@@ -14,6 +14,7 @@
 #include <esp_lcd_panel_ops.h>
 #include <furi_hal_spi_bus.h>
 #include <furi_hal_speaker.h>
+#include <notification/notification_app.h>
 
 #include "lib/doomgeneric/doomgeneric.h"
 #include "lib/doomgeneric/doomkeys.h"
@@ -223,11 +224,23 @@ int32_t doom_app(void* p) {
         goto cleanup;
     }
 
+    /* Follow the system speaker volume. At 0 the I2S driver is never
+     * started, so nothing can reach the speaker. */
+    NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
+    float volume = notification->settings.speaker_volume;
+    furi_record_close(RECORD_NOTIFICATION);
+    FURI_LOG_I(TAG, "speaker volume %d%%", (int)(volume * 100.0f + 0.5f));
+
     /* Release the default speaker HAL so we can own I2S_NUM_0 outright for
      * Doom's SFX + music mixer. */
     furi_hal_speaker_deinit();
-    if(!doom_i2s_init()) {
-        FURI_LOG_E(TAG, "doom_i2s_init failed — Doom will run silent");
+    if(volume <= 0.0f) {
+        FURI_LOG_I(TAG, "sound is off, Doom runs silent");
+    } else {
+        doom_i2s_set_volume(volume);
+        if(!doom_i2s_init()) {
+            FURI_LOG_E(TAG, "doom_i2s_init failed — Doom will run silent");
+        }
     }
 
     FURI_LOG_I(TAG, "takeover %ux%u, booting doomgeneric", w, h);

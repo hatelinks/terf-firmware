@@ -61,12 +61,12 @@ static void desktop_usb_storage_draw_callback(Canvas* canvas, void* model) {
         canvas_draw_str_aligned(canvas, 64, 39, AlignCenter, AlignCenter, "Eject from PC first,");
         canvas_draw_str_aligned(canvas, 64, 47, AlignCenter, AlignCenter, "then press Disconnect.");
         canvas_set_font(canvas, FontSecondary);
-        elements_button_left(canvas, "Disconnect");
+        elements_button_center(canvas, "Disconnect");
         break;
     case DesktopUsbStorageStateError:
         canvas_draw_str_aligned(
             canvas, 64, 28, AlignCenter, AlignCenter, m->error_msg ? m->error_msg : "Fehler");
-        elements_button_left(canvas, "Back");
+        elements_button_center(canvas, "Back");
         break;
     }
 }
@@ -75,8 +75,10 @@ static bool desktop_usb_storage_input_callback(InputEvent* event, void* context)
     furi_assert(context);
     DesktopUsbStorageView* usb_storage = context;
 
-    /* Only Back exits: wheel rotation reports Up/Down and must not drop the drive. */
-    if(event->type == InputTypeShort && event->key == InputKeyBack) {
+    /* Wheel press or Back exits. Wheel rotation reports Up/Down and must not
+     * drop the drive mid-write. */
+    if(event->type == InputTypeShort &&
+       (event->key == InputKeyOk || event->key == InputKeyBack)) {
         usb_storage->callback(DesktopUsbStorageEventExit, usb_storage->context);
         return true;
     }

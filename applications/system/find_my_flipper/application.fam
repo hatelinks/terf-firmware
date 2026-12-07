@@ -1,6 +1,6 @@
 App(
     appid="findmy",
-    name="FindMy Flipper",
+    name="FindMy TERF",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="findmy_main",
     requires=["gui"],

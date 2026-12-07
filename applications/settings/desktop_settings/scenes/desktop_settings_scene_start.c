@@ -79,7 +79,7 @@ const uint32_t displayBatteryPercentage_value[BATTERY_VIEW_COUNT] = {
 #define CONTROL_CENTER_STYLE_COUNT 2
 static const char* const control_center_style_text[CONTROL_CENTER_STYLE_COUNT] = {
     "T-Embed",
-    "Momentum",
+    "TERF",
 };
 
 static void desktop_settings_scene_start_control_center_style_changed(VariableItem* item) {
@@ -202,7 +202,7 @@ void desktop_settings_scene_start_on_enter(void* context) {
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, clock_enable_text[value_index]);
 
-    variable_item_list_add(variable_item_list, "Change Flipper Name", 0, NULL, app);
+    variable_item_list_add(variable_item_list, "Change Device Name", 0, NULL, app);
 
     variable_item_list_add(variable_item_list, "Happy Mode", 1, NULL, NULL);
 

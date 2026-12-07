@@ -14,7 +14,7 @@
 
 #define NONE_APPLICATION_INDEX (1)
 #define NONE_APPLICATION_NAME  "None (disable)"
-#define LOCK_APPLICATION_NAME  "Lock Flipper"
+#define LOCK_APPLICATION_NAME  "Lock TERF"
 
 #define EXTERNAL_APPLICATION_INDEX (2)
 #define EXTERNAL_APPLICATION_NAME  ("[Select App]")
@@ -96,7 +96,7 @@ void desktop_settings_scene_favorite_on_enter(void* context) {
         desktop_settings_scene_favorite_submenu_callback,
         app);
 
-    // Special case: None (disable) or Lock Flipper
+    // Special case: None (disable) or Lock TERF
     submenu_add_item(
         submenu,
         lock_if_none ? (LOCK_APPLICATION_NAME) : (NONE_APPLICATION_NAME),

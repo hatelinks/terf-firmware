@@ -5,7 +5,7 @@
  * through the bottom Qwiic connector (GPIO 43/44) instead, see
  * furi_hal_infrared.c's furi_hal_infrared_set_tx_output(). */
 static const char* infrared_scene_gpio_settings_pin_text[] = {
-    "Flipper",
+    "Internal",
     "Qwiic (43/44)",
     "Detect",
 };

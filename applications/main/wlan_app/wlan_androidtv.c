@@ -47,7 +47,7 @@
 #define ATV_KEY_PATH ATV_DIR "/key.pem"
 
 // Client name shown on the TV during pairing (cosmetic; not in the hash).
-#define ATV_CLIENT_NAME "Flipper32"
+#define ATV_CLIENT_NAME "TERF"
 
 // Feature mask we advertise back in remote_configure/set_active:
 // PING(1)|KEY(2)|POWER(32)|VOLUME(64)|APP_LINK(512) = 611.

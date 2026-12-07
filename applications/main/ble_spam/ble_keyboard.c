@@ -24,7 +24,7 @@ bool ble_keyboard_start(BleSpamApp* app) {
     memset(&app->keyboard_hid_config, 0, sizeof(app->keyboard_hid_config));
     strlcpy(
         app->keyboard_hid_config.ble.name,
-        "Momentum BLE Remote",
+        "TERF BLE Remote",
         sizeof(app->keyboard_hid_config.ble.name));
     app->keyboard_hid_config.ble.bonding = true;
     app->keyboard_hid_config.ble.pairing = GapPairingPinCodeVerifyYesNo;

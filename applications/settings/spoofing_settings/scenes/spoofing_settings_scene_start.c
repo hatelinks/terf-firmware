@@ -17,7 +17,7 @@ void spoofing_settings_scene_start_on_enter(void* context) {
 
     submenu_add_item(
         submenu,
-        "Flipper Name",
+        "Device Name",
         SubmenuIndexFlipperName,
         spoofing_settings_scene_start_submenu_callback,
         app);

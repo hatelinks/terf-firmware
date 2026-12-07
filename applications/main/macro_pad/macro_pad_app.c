@@ -425,7 +425,7 @@ static bool macro_pad_transport_start_backend(
             return false;
         }
 
-        strlcpy(app->hid_config.usb.manuf, "Momentum", sizeof(app->hid_config.usb.manuf));
+        strlcpy(app->hid_config.usb.manuf, "TERF", sizeof(app->hid_config.usb.manuf));
         strlcpy(app->hid_config.usb.product, "Macro Pad", sizeof(app->hid_config.usb.product));
         app->hid->adjust_config(&app->hid_config);
         app->hid->init(&app->hid_config);
@@ -450,7 +450,7 @@ static bool macro_pad_transport_start_backend(
     wlan_hal_stop_for_reconfigure();
     strlcpy(
         app->hid_config.ble.name,
-        "Momentum Macro Pad",
+        "TERF Macro Pad",
         sizeof(app->hid_config.ble.name));
     app->hid_config.ble.bonding = true;
     app->hid_config.ble.pairing = GapPairingPinCodeVerifyYesNo;
@@ -1570,7 +1570,7 @@ static bool macro_pad_custom_event_callback(void* context, uint32_t event) {
         macro_pad_show_result(
             app,
             success ? "BLE repaired" : "Repair failed",
-            success ? "Run, then pair with\nMomentum Macro Pad" :
+            success ? "Run, then pair with\nTERF Macro Pad" :
                       "Identity was not saved\nTry again",
             true);
         notification_message(

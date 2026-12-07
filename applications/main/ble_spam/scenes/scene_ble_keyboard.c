@@ -36,7 +36,7 @@ static void ble_keyboard_update_status(BleSpamApp* app) {
         submenu_set_header(
             app->submenu, app->hid_no_sleep ? "BLE Keyboard | No sleep" : "BLE Keyboard");
     } else {
-        label = "Status: pair Momentum BLE Remote";
+        label = "Status: pair TERF BLE Remote";
         submenu_set_header(
             app->submenu, app->hid_no_sleep ? "BLE Keyboard | No sleep" : "BLE Keyboard");
     }

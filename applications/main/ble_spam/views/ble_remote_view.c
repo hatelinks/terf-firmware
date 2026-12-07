@@ -64,7 +64,7 @@ static void ble_remote_draw_callback(Canvas* canvas, void* context) {
     } else if(model->mode == BleRemoteModeMouseJiggler && model->connected && model->active) {
         status = "Connected | Running";
     } else {
-        status = model->connected ? "Connected" : "Pair: Momentum BLE Remote";
+        status = model->connected ? "Connected" : "Pair: TERF BLE Remote";
     }
     canvas_draw_str_aligned(canvas, 64, 63, AlignCenter, AlignBottom, status);
 }

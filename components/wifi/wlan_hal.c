@@ -503,7 +503,7 @@ static bool wlan_sync_timezone_from_ip(bool force) {
     bool success = false;
     esp_http_client_config_t config = {
         .url = WLAN_TIMEZONE_URL,
-        .user_agent = "Momentum-T-Embed/1.0",
+        .user_agent = "TERF/1.0",
         .timeout_ms = WLAN_TIMEZONE_HTTP_TIMEOUT_MS,
         .buffer_size = 512,
         .buffer_size_tx = 256,
@@ -1852,7 +1852,7 @@ static void beacon_spam_task(void* param) {
             current_ssid = gen_ssid;
             break;
         }
-        if(!current_ssid) current_ssid = "Flipper";
+        if(!current_ssid) current_ssid = "TERF";
 
         // Random Locally-Administered Unicast MAC.
         for(int i = 0; i < 6; i++) mac[i] = rand() & 0xFF;

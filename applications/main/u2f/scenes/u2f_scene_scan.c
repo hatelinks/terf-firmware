@@ -36,7 +36,7 @@ static void u2f_scene_scan_show_searching(U2fApp* app) {
         AlignCenter,
         AlignCenter,
         FontPrimary,
-        "Hold their key to\nFlipper's back");
+        "Hold their key to\nthe antenna");
     widget_add_button_element(
         app->widget, GuiButtonTypeLeft, "Cancel", u2f_scene_scan_button_callback, app);
     view_dispatcher_switch_to_view(app->view_dispatcher, U2fAppViewError);

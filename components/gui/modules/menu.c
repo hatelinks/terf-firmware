@@ -127,7 +127,7 @@ static void menu_draw_native(Canvas* canvas, MenuModel* model) {
         rows[visible].icon = item->icon;
     }
 
-    menu_native_draw(canvas, "TERF", NULL, rows, visible, top, model->position, count);
+    menu_native_draw(canvas, "TERF", &I_TerfMark_16x16, rows, visible, top, model->position, count);
 
     for(size_t i = 0; i < visible; i++) {
         furi_string_free(names[i]);

@@ -142,13 +142,13 @@ int main(int argc, char** argv) {
 
     size_t menu_top = menu_native_top(0, 0, menu_count);
     preview_begin(canvas, true);
-    menu_native_draw(canvas, "TERF", NULL, menu_all, MENU_NATIVE_VISIBLE, menu_top, 0, menu_count);
+    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 0, menu_count);
     canvas_commit(canvas);
     preview_save(out(dir, "menu"));
 
     // One wheel step inside the window: two rows and the counter are sent.
     preview_begin(canvas, true);
-    menu_native_draw(canvas, "TERF", NULL, menu_all, MENU_NATIVE_VISIBLE, menu_top, 1, menu_count);
+    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 1, menu_count);
     canvas_commit(canvas);
     preview_save(out(dir, "menu_step"));
     assert(preview_last_sent_pixels() > 0);
@@ -161,7 +161,7 @@ int main(int argc, char** argv) {
     assert(menu_top == 4);
     preview_begin(canvas, true);
     menu_native_draw(
-        canvas, "TERF", NULL, &menu_all[menu_top], MENU_NATIVE_VISIBLE, menu_top, 7, menu_count);
+        canvas, "TERF", &preview_I_TerfMark_16x16, &menu_all[menu_top], MENU_NATIVE_VISIBLE, menu_top, 7, menu_count);
     canvas_commit(canvas);
     preview_save(out(dir, "menu_long_label"));
 

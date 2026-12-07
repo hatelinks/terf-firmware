@@ -20,6 +20,9 @@
 static const char* TAG = "FuriHalSpi";
 static const uint16_t FURI_HAL_SPI_PIN_UNMAPPED = UINT16_MAX;
 static const uint32_t FURI_HAL_SPI_BITBANG_DELAY_US = 1;
+/* Upper bound for the CC1101 crystal to start after CSn goes low (datasheet
+ * typical is about 150 us when waking from SLEEP). */
+static const uint32_t FURI_HAL_SPI_CHIP_READY_TIMEOUT_US = 2000;
 
 FuriHalSpiBus furi_hal_spi_bus_external = {
     .host_id = -1,
@@ -90,6 +93,23 @@ FuriHalSpiBusHandle furi_hal_spi_bus_handle_nrf24 = {
 
 static bool furi_hal_spi_pin_valid(const GpioPin* pin) {
     return pin && pin->pin != FURI_HAL_SPI_PIN_UNMAPPED;
+}
+
+/* The CC1101 holds SO high after CSn falls until its crystal runs, and any
+ * byte clocked in before that is lost (after SRES, or when waking from SPWD).
+ * The hardware chip select cannot wait for that, so on the hardware bus this
+ * handle drives CSn itself and waits for SO to go low, as the CC1101
+ * datasheet requires. */
+static bool furi_hal_spi_handle_waits_chip_ready(const FuriHalSpiBusHandle* handle) {
+    return handle == &furi_hal_spi_bus_handle_subghz && !handle->bus->bitbang &&
+           furi_hal_spi_pin_valid(handle->miso);
+}
+
+static void furi_hal_spi_wait_chip_ready(const FuriHalSpiBusHandle* handle) {
+    for(uint32_t waited_us = 0; waited_us < FURI_HAL_SPI_CHIP_READY_TIMEOUT_US; waited_us++) {
+        if(!furi_hal_gpio_read(handle->miso)) return;
+        esp_rom_delay_us(1);
+    }
 }
 
 static void furi_hal_spi_bitbang_delay(void) {
@@ -195,10 +215,16 @@ void furi_hal_spi_bus_handle_init(const FuriHalSpiBusHandle* handle) {
         return;
     }
 
+    const bool manual_cs = furi_hal_spi_handle_waits_chip_ready(handle);
+    if(manual_cs) {
+        furi_hal_gpio_init_simple(handle->cs, GpioModeOutputPushPull);
+        furi_hal_gpio_write(handle->cs, true);
+    }
+
     spi_device_interface_config_t dev_config = {
         .clock_speed_hz = mutable_handle->frequency_hz ? (int)mutable_handle->frequency_hz : 2 * 1000 * 1000,
         .mode = mutable_handle->mode,
-        .spics_io_num = handle->cs->pin,
+        .spics_io_num = manual_cs ? -1 : handle->cs->pin,
         .queue_size = 1,
         .flags = 0,
     };
@@ -326,8 +352,24 @@ bool furi_hal_spi_bus_trx(
         .rx_buffer = rx_buffer,
     };
 
-    esp_err_t err =
-        spi_device_polling_transmit((spi_device_handle_t)handle->device, &transaction);
+    spi_device_handle_t device = (spi_device_handle_t)handle->device;
+    const bool manual_cs = furi_hal_spi_handle_waits_chip_ready(handle);
+    esp_err_t err = ESP_OK;
+    if(manual_cs) {
+        /* Take the bus first, so queued display DMA finishes before CSn
+         * falls and the radio never sees another device's bytes. */
+        err = spi_device_acquire_bus(device, portMAX_DELAY);
+        if(err == ESP_OK) {
+            furi_hal_gpio_write(handle->cs, false);
+            furi_hal_spi_wait_chip_ready(handle);
+            err = spi_device_polling_transmit(device, &transaction);
+            furi_hal_gpio_write(handle->cs, true);
+            spi_device_release_bus(device);
+        }
+    } else {
+        err = spi_device_polling_transmit(device, &transaction);
+    }
+
     if(err != ESP_OK) {
         ESP_LOGW(TAG, "spi_device_polling_transmit failed: %s", esp_err_to_name(err));
         furi_hal_spi_fill_stub_rx(rx_buffer, size);

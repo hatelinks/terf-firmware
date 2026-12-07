@@ -38,6 +38,19 @@ void furi_hal_init_early(void) {
     ESP_LOGI(TAG, "NRF24_CE GPIO%d set LOW (standby)", BOARD_PIN_NRF24_CE);
 #endif
 
+#if defined(BOARD_PIN_CC1101_CSN) && defined(BOARD_PIN_SD_CS) && BOARD_CC1101_SPI_SHARED
+    /* The SD card and the CC1101 share MOSI/MISO/SCK with the display. A
+     * floating SD CS lets an idle card drive MISO high, so the CC1101 probe
+     * reads all ones. Park both chip selects HIGH before any SPI traffic. */
+    static const GpioPin cc1101_csn = {.port = NULL, .pin = BOARD_PIN_CC1101_CSN};
+    static const GpioPin sd_cs = {.port = NULL, .pin = BOARD_PIN_SD_CS};
+    furi_hal_gpio_init_simple(&cc1101_csn, GpioModeOutputPushPull);
+    furi_hal_gpio_write(&cc1101_csn, true);
+    furi_hal_gpio_init_simple(&sd_cs, GpioModeOutputPushPull);
+    furi_hal_gpio_write(&sd_cs, true);
+    ESP_LOGI(TAG, "CC1101_CSN GPIO%d and SD_CS GPIO%d set HIGH", BOARD_PIN_CC1101_CSN, BOARD_PIN_SD_CS);
+#endif
+
     /* NVS is required by WiFi and BLE, and the display reads its bus speed
      * from it, so it comes first. */
     esp_err_t nvs_err = nvs_flash_init();

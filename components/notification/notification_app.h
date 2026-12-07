@@ -114,6 +114,11 @@ typedef struct {
     bool ui_bg_horizontal;
     /* Per-stop custom color, packed 0x00RRGGBB. */
     uint32_t ui_bg_stop_custom[FURI_HAL_DISPLAY_GRADIENT_MAX_STOPS];
+
+    /* --- Added in settings version 0x0E: keep new fields below. ---
+     * Master switch for the WS2812 ring. Off keeps the ring dark for the
+     * ambient light and for every app. */
+    bool led_ring_enabled;
 } NotificationSettings;
 
 struct NotificationApp {

@@ -4,6 +4,7 @@
  */
 
 #include <furi.h>
+#include <stddef.h>
 #include <furi_hal_display.h>
 #include <furi_hal_light.h>
 #include <furi_hal_power.h>
@@ -29,7 +30,8 @@
 
 #define NOTIFICATION_SETTINGS_PATH    INT_PATH(".notification.settings")
 #define NOTIFICATION_SETTINGS_MAGIC   0x42
-#define NOTIFICATION_SETTINGS_VERSION 0x0D /* 0x0D: idle delays reset to defaults */
+#define NOTIFICATION_SETTINGS_VERSION 0x0E /* 0x0E: LED ring switch appended */
+#define NOTIFICATION_SETTINGS_VERSION_0D 0x0D /* 0x0D: idle delays reset to defaults */
 /* Same layout as 0x0D. Loaded once to keep everything except the idle delays,
  * which older builds could leave shorter than the defaults. */
 #define NOTIFICATION_SETTINGS_VERSION_0C 0x0C
@@ -73,7 +75,7 @@ static void notification_apply_internal_display_layer(NotificationApp* app, uint
     app->display.value[LayerInternal] = layer_value;
 
     if(app->display.index == LayerInternal) {
-        furi_hal_display_set_backlight(app->display.value[LayerInternal]);
+        furi_hal_light_set_backlight_system(app->display.value[LayerInternal]);
     }
 }
 
@@ -85,7 +87,7 @@ static void notification_apply_notification_display_layer(NotificationApp* app, 
 
     if(lcd_backlight_is_on) return;
 
-    furi_hal_display_set_backlight(app->display.value[LayerNotification]);
+    furi_hal_light_set_backlight_system(app->display.value[LayerNotification]);
 }
 
 static void notification_reset_notification_display_layer(NotificationApp* app) {
@@ -94,7 +96,7 @@ static void notification_reset_notification_display_layer(NotificationApp* app) 
     app->display.value[LayerNotification] = 0;
     app->display.index = LayerInternal;
 
-    furi_hal_display_set_backlight(app->display.value[LayerInternal]);
+    furi_hal_light_set_backlight_system(app->display.value[LayerInternal]);
 }
 
 /* Idle delays are user settings now. The stored value is the delay from the
@@ -123,7 +125,7 @@ static void notification_reset_notification_layer(
     if(!reset_display) return;
 
     if(display_brightness_setting != app->settings.display_brightness) {
-        furi_hal_display_set_backlight(
+        furi_hal_light_set_backlight_system(
             notification_clamp_u8(
                 app->settings.display_brightness * 255.0f * app->current_night_shift));
     }
@@ -195,7 +197,7 @@ static void notification_display_timer(void* context) {
      * flag is set. Leaving it true would strand the display at the dim level,
      * because the next input could not write full brightness back. */
     lcd_backlight_is_on = false;
-    furi_hal_display_set_backlight(NOTIFICATION_IDLE_DIM_BACKLIGHT);
+    furi_hal_light_set_backlight_system(NOTIFICATION_IDLE_DIM_BACKLIGHT);
 
     const uint32_t sleep_in = notification_sleep_remainder(app);
     if(app->display_sleep_timer && sleep_in > 0) {
@@ -448,10 +450,30 @@ static bool notification_load_settings(NotificationApp* app) {
         NOTIFICATION_SETTINGS_MAGIC,
         NOTIFICATION_SETTINGS_VERSION);
     if(!ok) {
+        /* 0x0D is the current layout without the fields appended after it. */
+        tmp = app->settings;
         ok = saved_struct_load(
             NOTIFICATION_SETTINGS_PATH,
             &tmp,
-            sizeof(NotificationSettings),
+            offsetof(NotificationSettings, led_ring_enabled),
+            NOTIFICATION_SETTINGS_MAGIC,
+            NOTIFICATION_SETTINGS_VERSION_0D);
+        if(ok) {
+            saved_struct_save(
+                NOTIFICATION_SETTINGS_PATH,
+                &tmp,
+                sizeof(NotificationSettings),
+                NOTIFICATION_SETTINGS_MAGIC,
+                NOTIFICATION_SETTINGS_VERSION);
+            FURI_LOG_I(TAG, "Settings upgraded to 0x0E");
+        }
+    }
+    if(!ok) {
+        tmp = app->settings;
+        ok = saved_struct_load(
+            NOTIFICATION_SETTINGS_PATH,
+            &tmp,
+            offsetof(NotificationSettings, led_ring_enabled),
             NOTIFICATION_SETTINGS_MAGIC,
             NOTIFICATION_SETTINGS_VERSION_0C);
         if(ok) {
@@ -571,7 +593,7 @@ static void render_breathing(NotificationApp* app) {
     r = (uint8_t)((r * scale) / 255);
     g = (uint8_t)((g * scale) / 255);
     b = (uint8_t)((b * scale) / 255);
-    furi_hal_light_set_rgb_all(r, g, b);
+    furi_hal_light_set_rgb_all_system(r, g, b);
 }
 
 static void render_chase(NotificationApp* app) {
@@ -583,10 +605,10 @@ static void render_chase(NotificationApp* app) {
     notification_unpack_color(app, &r, &g, &b);
     for(uint16_t i = 0; i < n; i++) {
         if(i == head) {
-            furi_hal_light_set_pixel(i, r, g, b);
+            furi_hal_light_set_pixel_system(i, r, g, b);
         } else {
             /* Dim trail: 1/8th brightness on the rest. */
-            furi_hal_light_set_pixel(i, r >> 3, g >> 3, b >> 3);
+            furi_hal_light_set_pixel_system(i, r >> 3, g >> 3, b >> 3);
         }
     }
     furi_hal_light_refresh();
@@ -605,7 +627,7 @@ static void render_rainbow(NotificationApp* app) {
         uint8_t hue = (uint8_t)(base + (i * 256) / n);
         uint8_t r, g, b;
         hsv_to_rgb(hue, v, &r, &g, &b);
-        furi_hal_light_set_pixel(i, r, g, b);
+        furi_hal_light_set_pixel_system(i, r, g, b);
     }
     furi_hal_light_refresh();
 }
@@ -616,9 +638,9 @@ static void render_strobe(NotificationApp* app) {
     if(on) {
         uint8_t r, g, b;
         notification_unpack_color(app, &r, &g, &b);
-        furi_hal_light_set_rgb_all(r, g, b);
+        furi_hal_light_set_rgb_all_system(r, g, b);
     } else {
-        furi_hal_light_set_rgb_all(0, 0, 0);
+        furi_hal_light_set_rgb_all_system(0, 0, 0);
     }
 }
 
@@ -638,11 +660,11 @@ static void render_cylon(NotificationApp* app) {
         int diff = (int)i - (int)head;
         if(diff < 0) diff = -diff;
         if(diff == 0) {
-            furi_hal_light_set_pixel(i, r, g, b);
+            furi_hal_light_set_pixel_system(i, r, g, b);
         } else if(diff == 1) {
-            furi_hal_light_set_pixel(i, r >> 2, g >> 2, b >> 2); /* 25% trail */
+            furi_hal_light_set_pixel_system(i, r >> 2, g >> 2, b >> 2); /* 25% trail */
         } else {
-            furi_hal_light_set_pixel(i, 0, 0, 0);
+            furi_hal_light_set_pixel_system(i, 0, 0, 0);
         }
     }
     furi_hal_light_refresh();
@@ -660,9 +682,9 @@ static void render_sparkle(NotificationApp* app) {
         /* Pull 4 bits of randomness per pixel (16 values), threshold 2 → ~12.5% on. */
         uint8_t roll = (uint8_t)((rnd >> (i * 4)) & 0xF);
         if(roll < 2) {
-            furi_hal_light_set_pixel(i, r, g, b);
+            furi_hal_light_set_pixel_system(i, r, g, b);
         } else {
-            furi_hal_light_set_pixel(i, 0, 0, 0);
+            furi_hal_light_set_pixel_system(i, 0, 0, 0);
         }
     }
     furi_hal_light_refresh();
@@ -687,9 +709,9 @@ static void render_wipe(NotificationApp* app) {
             lit = (i > (uint16_t)(step - n));
         }
         if(lit) {
-            furi_hal_light_set_pixel(i, r, g, b);
+            furi_hal_light_set_pixel_system(i, r, g, b);
         } else {
-            furi_hal_light_set_pixel(i, 0, 0, 0);
+            furi_hal_light_set_pixel_system(i, 0, 0, 0);
         }
     }
     furi_hal_light_refresh();
@@ -723,11 +745,20 @@ void notification_apply_led_color(NotificationApp* app) {
         furi_timer_stop(app->led_effect_timer);
     }
 
+    /* Ring switched off: dark for the ambient light too, no effect timer. */
+    if(!app->settings.led_ring_enabled) {
+        furi_hal_light_set_rgb_all_system(0, 0, 0);
+        if(app->led_off_timer && furi_timer_is_running(app->led_off_timer)) {
+            furi_timer_stop(app->led_off_timer);
+        }
+        return;
+    }
+
     LedEffect eff = (LedEffect)app->settings.led_effect;
     uint8_t r, g, b;
     switch(eff) {
         case LedEffectOff:
-            furi_hal_light_set_rgb_all(0, 0, 0);
+            furi_hal_light_set_rgb_all_system(0, 0, 0);
             break;
         case LedEffectBreathing:
         case LedEffectChase:
@@ -747,7 +778,7 @@ void notification_apply_led_color(NotificationApp* app) {
         case LedEffectSolid:
         default:
             notification_unpack_color(app, &r, &g, &b);
-            furi_hal_light_set_rgb_all(r, g, b);
+            furi_hal_light_set_rgb_all_system(r, g, b);
             break;
     }
 
@@ -770,7 +801,7 @@ static void notification_led_off_timer_cb(void* context) {
     if(app->led_effect_timer && furi_timer_is_running(app->led_effect_timer)) {
         furi_timer_stop(app->led_effect_timer);
     }
-    furi_hal_light_set_rgb_all(0, 0, 0);
+    furi_hal_light_set_rgb_all_system(0, 0, 0);
     app->led_idle_off = true;
 }
 
@@ -957,6 +988,7 @@ static NotificationApp* notification_app_alloc(void) {
     app->settings.ui_bg_mix = (uint8_t)FuriHalDisplayGradientLinear;
     app->settings.ui_bg_horizontal = false;
     app->settings.display_sleep_delay_ms = NOTIFICATION_IDLE_SLEEP_DELAY_MS;
+    app->settings.led_ring_enabled = true;
     for(uint8_t i = 0; i < FURI_HAL_DISPLAY_GRADIENT_MAX_STOPS; i++) {
         app->settings.ui_bg_stop_index[i] = (uint8_t)(i + 1); /* spread across the palette */
         app->settings.ui_bg_stop_custom[i] = UI_CUSTOM_DEFAULT_RGB;
@@ -969,6 +1001,12 @@ static NotificationApp* notification_app_alloc(void) {
     /* The speaker policy reads the stored volume live, so every change
      * (settings, Control Center) applies to all sound at once. */
     furi_hal_speaker_policy_bind_system_volume(&app->settings.speaker_volume);
+    /* Same for light: ring switch and brightness, backlight ceiling. */
+    furi_hal_light_policy_bind(
+        &app->settings.led_ring_enabled,
+        &app->settings.led_brightness,
+        &app->settings.display_brightness,
+        &app->current_night_shift);
 
     /* Push the loaded LED color to the WS2812 ring. */
     notification_apply_led_color(app);

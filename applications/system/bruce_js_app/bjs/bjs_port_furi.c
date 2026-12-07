@@ -134,8 +134,9 @@ uint8_t bjs_port_get_brightness(void) {
 }
 
 void bjs_port_set_brightness(uint8_t percent, bool save) {
+    /* Saving changes the setting itself, so it goes first: the backlight
+     * HAL never goes above the brightness setting. */
     brightness_override = percent;
-    furi_hal_display_set_backlight((uint8_t)(percent * 255 / 100));
     if(save) {
         NotificationApp* n = furi_record_open(RECORD_NOTIFICATION);
         n->settings.display_brightness = percent / 100.0f;
@@ -143,6 +144,7 @@ void bjs_port_set_brightness(uint8_t percent, bool save) {
         furi_record_close(RECORD_NOTIFICATION);
         brightness_override = -1;
     }
+    furi_hal_display_set_backlight((uint8_t)(percent * 255 / 100));
 }
 
 void bjs_port_restore_brightness(void) {

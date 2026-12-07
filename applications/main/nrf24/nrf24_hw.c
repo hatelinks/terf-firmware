@@ -1,4 +1,6 @@
 #include "nrf24_hw.h"
+#include <furi.h>
+#include <furi_hal_ext_pins.h>
 
 #include <furi_hal_gpio.h>
 #include <furi_hal_resources.h>
@@ -57,21 +59,27 @@
 static const GpioPin nrf24_ce = {.port = NULL, .pin = BOARD_PIN_NRF24_CE};
 
 void nrf24_hw_init(void) {
+    /* GPIO43/44 are the UART log's in that mode; leave them alone. */
+    if(furi_hal_ext_pins_uart_log()) return;
     /* CE: push-pull output with pull-up and fast edges. */
     furi_hal_gpio_init(&nrf24_ce, GpioModeOutputPushPull, GpioPullUp, GpioSpeedVeryHigh);
     furi_hal_gpio_write(&nrf24_ce, false);
 }
 
 void nrf24_hw_deinit(void) {
+    if(furi_hal_ext_pins_uart_log()) return;
     furi_hal_gpio_write(&nrf24_ce, false);
     furi_hal_gpio_init_simple(&nrf24_ce, GpioModeAnalog);
 }
 
 void nrf24_hw_acquire(void) {
+    /* Acquiring would turn the CSN pin (UART RX) back into a GPIO. */
+    if(furi_hal_ext_pins_uart_log()) return;
     furi_hal_spi_acquire(&furi_hal_spi_bus_handle_nrf24);
 }
 
 void nrf24_hw_release(void) {
+    if(furi_hal_ext_pins_uart_log()) return;
     furi_hal_spi_release(&furi_hal_spi_bus_handle_nrf24);
 }
 
@@ -104,6 +112,10 @@ void nrf24_hw_ce(bool high) {
 }
 
 bool nrf24_hw_probe(void) {
+    if(furi_hal_ext_pins_uart_log()) {
+        FURI_LOG_W("Nrf24Hw", "GPIO43/44 are set to UART log (Settings > System)");
+        return false;
+    }
     nrf24_hw_write_reg(NRF_REG_CONFIG, NRF_CONFIG_PWR_UP);
     esp_rom_delay_us(5000);
     nrf24_hw_write_reg(NRF_REG_RF_CH, 0x55);

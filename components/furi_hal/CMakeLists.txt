@@ -20,6 +20,7 @@ set(FURI_HAL_SRCS
     "furi_hal_version.c"
     "furi_hal_gpio.c"
     "furi_hal_resources.c"
+    "furi_hal_ext_pins.c"
     "furi_hal_usb.c"
     "furi_hal_usb_cdc.c"
     "furi_hal_usb_hid_u2f.c"

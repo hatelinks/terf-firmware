@@ -38,7 +38,6 @@ TERF є форком [Momentum T-Embed](https://github.com/ElicoftZ/Momuntum_Fli
 
 - **Одна плата.** Лише T-Embed CC1101 (Plus). Підтримку Waveshare C6 і DIY ESP32-S3 прибрано.
 - **Без глушилок.** Глушилки Sub-GHz, ІЧ і nRF24 прибрано з прошивки та пакета для SD-карти.
-  CI завершується помилкою, якщо в збірці з'являються рядки глушилок.
 - **Одна прошивка на чипі.** Без Dual Boot і OTA. Оновлення прошивається через USB.
 - **Прибрано:** Streaming (AirPlay, Chromecast, DLNA), оновлення прошивки через Wi-Fi та з SD-карти.
 - **Необов'язкові Wi-Fi модулі, типово вимкнені.** Вмикаються в Momentum Settings > Wi-Fi Modules:

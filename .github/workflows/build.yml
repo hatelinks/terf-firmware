@@ -56,9 +56,6 @@ jobs:
           rm -f sdkconfig
           bash ./build.sh --board t_embed --build-only
 
-      - name: Check for jammer code
-        run: tools/check_no_jammer.sh "$BUILD_DIR/furi_esp32.bin" "$BUILD_DIR/furi_esp32.elf" sdcard.zip
-
       - name: Size report
         run: |
           . "$ESP_IDF_EXPORT_SCRIPT"

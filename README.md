@@ -36,7 +36,6 @@ Early development. Expect breaking changes. Back up the full flash before the fi
 
 - **One board.** Only the T-Embed CC1101 (Plus). Waveshare C6 and DIY ESP32-S3 are removed.
 - **No jammers.** Sub-GHz, IR and nRF24 jammers are removed from the firmware and the SD package.
-  CI fails if jammer strings appear in a build.
 - **One firmware on the chip.** No Dual Boot, no OTA. Updates are flashed over USB.
 - **Removed:** Streaming (AirPlay, Chromecast, DLNA), Wi-Fi firmware and SD updates.
 - **Optional Wi-Fi modules, off by default.** Switch them on in Momentum Settings > Wi-Fi Modules:

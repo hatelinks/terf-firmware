@@ -7,6 +7,7 @@
 #include <string.h>
 
 #include <furi.h>
+#include <furi_hal_speaker.h>
 #include <boards/board.h>
 
 #include <driver/i2s_std.h>
@@ -33,8 +34,10 @@ static inline int16_t clip16(int32_t v) {
 
 static int32_t writer_task(void*) {
     while(writer_run) {
+        /* System sound policy (volume, Stealth) in Q8, read per chunk. */
+        const int32_t gain_q8 = (int32_t)(furi_hal_speaker_policy_output_gain() * 256.0f + 0.5f);
         for(size_t i = 0; i < CHUNK_FRAMES; i++) {
-            int16_t s = clip16(wolf3d_sfx_next_sample());
+            int16_t s = clip16((wolf3d_sfx_next_sample() * gain_q8) >> 8);
             tx_buf[i * 2 + 0] = s;
             tx_buf[i * 2 + 1] = s;
         }

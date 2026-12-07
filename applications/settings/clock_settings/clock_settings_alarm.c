@@ -6,6 +6,7 @@
 
 #include <notification/notification.h>
 #include <notification/notification_messages.h>
+#include <notification/notification_alarm.h>
 
 #include <assets_icons.h>
 
@@ -22,33 +23,6 @@ typedef struct {
 
     bool is_snooze;
 } ClockSettingsAlramModel;
-
-const NotificationSequence sequence_alarm = {
-    &message_force_speaker_volume_setting_1f,
-    &message_force_vibro_setting_on,
-    &message_force_display_brightness_setting_1f,
-    &message_vibro_on,
-
-    &message_display_backlight_on,
-    &message_note_c7,
-    &message_delay_250,
-
-    &message_display_backlight_off,
-    &message_note_c4,
-    &message_delay_250,
-
-    &message_display_backlight_on,
-    &message_note_c7,
-    &message_delay_250,
-
-    &message_display_backlight_off,
-    &message_note_c4,
-    &message_delay_250,
-
-    &message_sound_off,
-    &message_vibro_off,
-    NULL,
-};
 
 static void clock_settings_alarm_draw_callback(Canvas* canvas, void* ctx) {
     ClockSettingsAlramModel* model = ctx;
@@ -115,8 +89,15 @@ int32_t clock_settings_alarm(void* p) {
     gui_set_lockdown_inhibit(gui, true);
     gui_add_view_port(gui, view_port, GuiLayerFullscreen);
 
+    /* The alarm's own volume and sound; no other app can change them. */
+    NotificationAlarmSettings alarm_settings;
+    notification_alarm_settings_load(&alarm_settings);
+    notification_alarm_settings_apply(&alarm_settings);
+    const NotificationSequence* sequence_alarm =
+        notification_alarm_sequence(alarm_settings.sound);
+
     NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
-    notification_message(notification, &sequence_alarm);
+    notification_message(notification, sequence_alarm);
 
     icon_animation_set_update_callback(
         model.icon, clock_settings_alarm_animation_callback, view_port);
@@ -154,7 +135,7 @@ int32_t clock_settings_alarm(void* p) {
                 model.is_snooze = false;
             }
         } else {
-            notification_message(notification, &sequence_alarm);
+            notification_message(notification, sequence_alarm);
             furi_hal_rtc_get_datetime(&model.now);
             view_port_update(view_port);
 

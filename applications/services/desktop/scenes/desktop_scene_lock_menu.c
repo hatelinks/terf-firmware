@@ -253,6 +253,18 @@ bool desktop_scene_lock_menu_on_event(void* context, SceneManagerEvent event) {
             consumed = true;
             break;
 
+        case DesktopLockMenuEventAirplaneToggle:
+            /* Radio off: stop BLE and WiFi. Toggled back, Bluetooth returns. */
+            if(desktop_lock_menu_bt_active() || desktop_lock_menu_wifi_active()) {
+                if(desktop_lock_menu_wifi_active()) desktop_lock_menu_set_wifi_enabled(desktop, false);
+                if(desktop_lock_menu_bt_enabled()) desktop_lock_menu_set_bt_enabled(desktop, false);
+            } else if(!desktop_lock_menu_switch_to_bt(desktop)) {
+                desktop_lock_menu_show_message(desktop->lock_menu, "Bluetooth start failed", NULL);
+            }
+            desktop_scene_lock_menu_refresh(desktop);
+            consumed = true;
+            break;
+
         case DesktopLockMenuEventStealthToggle:
             desktop_set_stealth_mode_state(
                 desktop, !furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode));

@@ -4,7 +4,9 @@
 #include <string.h>
 
 const TerfThemePreset terf_theme_presets[] = {
-    {"Bruce", {TERF_THEME_PRIMARY_DEFAULT, TERF_THEME_SECONDARY_DEFAULT, 0x0000}},
+    {"TERF",
+     {TERF_THEME_PRIMARY_DEFAULT, TERF_THEME_SECONDARY_DEFAULT, TERF_THEME_BACKGROUND_DEFAULT}},
+    {"Bruce", {0xA80F, 0x880F, 0x0000}},
     {"Pink", {0xF9EF, 0xB96B, 0x0000}},
     {"Purple", {0x901F, 0x6817, 0x0000}},
     {"Blue", {0x2C7F, 0x1B57, 0x0000}},
@@ -21,6 +23,7 @@ const size_t terf_theme_preset_count = sizeof(terf_theme_presets) / sizeof(terf_
 
 const TerfThemeBackground terf_theme_backgrounds[] = {
     {"Black", 0x0000},
+    {"Slate", 0x18A3},
     {"Charcoal", 0x18E3},
     {"Navy", 0x000B},
     {"Wine", 0x3003},

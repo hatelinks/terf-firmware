@@ -33,9 +33,10 @@ typedef struct {
     TerfTheme theme;
 } TerfThemePreset;
 
-#define TERF_THEME_PRIMARY_DEFAULT    0xA80FU
-#define TERF_THEME_SECONDARY_DEFAULT  0x880FU
-#define TERF_THEME_BACKGROUND_DEFAULT 0x0000U
+/* The owner's Bruce theme from the device backup. */
+#define TERF_THEME_PRIMARY_DEFAULT    0x8430U
+#define TERF_THEME_SECONDARY_DEFAULT  0x4228U
+#define TERF_THEME_BACKGROUND_DEFAULT 0x18A3U
 
 #define TERF_THEME_HUE_STEPS 24U
 

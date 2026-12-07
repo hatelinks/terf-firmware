@@ -54,20 +54,14 @@
 #define BOARD_LCD_GAP_X         0       /* TODO: verify gap on hardware */
 #define BOARD_LCD_GAP_Y         35      /* TODO: verify gap on hardware */
 #define BOARD_LCD_BL_ACTIVE_LOW false   /* Backlight is active-high */
-/* Was 1 ("panel expects BGR") -- confirmed WRONG on hardware 2026-09-18: with the
- * MADCTL BGR bit set, BOARD_LCD_FG_COLOR (packed as plain RGB565, no channel
- * swap) rendered as the wrong color instead of orange. All three software
- * packers (furi_hal_display.c's display_pack_swap, notification.c's
- * ui_color_pack_swap, the color picker's own copy) already pack R/G/B in
- * their normal bit positions and only byte-swap for SPI -- there is no
- * software-side channel swap anywhere else to stack against this flag. So
- * this panel is natively RGB, not BGR; disabling the hardware swap is the
- * one and only correction needed. */
-#define BOARD_LCD_COLOR_ORDER_BGR 0
+/* The panel takes BGR. With RGB order, every software packer (which writes
+ * R/G/B in their normal RGB565 positions) showed red and blue swapped on
+ * hardware: UI Background "Orange" and "Red" rendered blue, "Blue" rendered
+ * red, and the default orange looked cyan. */
+#define BOARD_LCD_COLOR_ORDER_BGR 1
 
 /* Flipper framebuffer → display color mapping (RGB565, native byte order) */
 #define BOARD_LCD_FG_COLOR      0xA0FD  /* Flipper Orange 0xFDA0 byte-swapped for S3 SPI */
-#define BOARD_LCD_FG_COLOR_RB   0x5F03  /* Same orange with R/B swapped (0x035F swapped) — for post-flash BGR state */
 #define BOARD_LCD_BG_COLOR      0x0000  /* Black */
 
 /* ---- SD Card Pins (shared SPI bus with LCD and CC1101) ---- */

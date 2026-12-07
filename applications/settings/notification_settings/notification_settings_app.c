@@ -56,6 +56,10 @@ typedef struct {
      * OK that confirms Save otherwise lands on the list behind the picker
      * and moves the highlight off the colour being edited. */
     uint8_t picker_prev_selected;
+    /* List rows of "UI Background" and "UI Foreground", for keeping the
+     * pair readable when one of them changes. */
+    uint8_t ui_bg_row;
+    uint8_t ui_fg_row;
 } NotificationAppSettings;
 
 static const NotificationSequence sequence_note_c = {
@@ -395,6 +399,28 @@ static void ui_bg_item_sync(NotificationAppSettings* app) {
     }
 }
 
+/* Picking the same preset for background and text blanks the whole screen,
+ * including this menu. Move the other one to a contrasting color instead. */
+static void ui_colors_keep_readable(NotificationAppSettings* app, bool bg_changed) {
+    NotificationSettings* s = &app->notification->settings;
+    if(s->ui_color_index >= UI_COLOR_COUNT - 1) return; /* Spectrum or Custom */
+    if(s->ui_color_index != s->ui_fg_color_index) return;
+
+    const uint8_t other = s->ui_color_index == 0 ? 8 /* White */ : 0 /* Black */;
+    VariableItem* item;
+    if(bg_changed) {
+        s->ui_fg_color_index = other;
+        item = variable_item_list_get(app->variable_item_list, app->ui_fg_row);
+    } else {
+        s->ui_color_index = other;
+        item = variable_item_list_get(app->variable_item_list, app->ui_bg_row);
+    }
+    if(item) {
+        variable_item_set_current_value_index(item, other);
+        variable_item_set_current_value_text(item, ui_color_text[other]);
+    }
+}
+
 static void ui_bg_color_changed(VariableItem* item) {
     NotificationAppSettings* app = variable_item_get_context(item);
     NotificationSettings* s = &app->notification->settings;
@@ -404,6 +430,7 @@ static void ui_bg_color_changed(VariableItem* item) {
         /* A fixed preset (Black .. Spectrum). */
         variable_item_set_current_value_text(item, ui_color_text[index]);
         s->ui_color_index = index;
+        ui_colors_keep_readable(app, true);
         notification_apply_ui_color(app->notification);     /* live preview */
         notification_message_save_settings(app->notification); /* persist */
         return;
@@ -535,6 +562,7 @@ static void ui_fg_color_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, ui_color_text[index]);
     app->notification->settings.ui_fg_color_index = index;
+    ui_colors_keep_readable(app, false);
     notification_apply_ui_color(app->notification);     /* live preview */
     notification_message_save_settings(app->notification); /* persist */
 }
@@ -703,6 +731,7 @@ static void build_settings_list(NotificationAppSettings* app) {
     item = variable_item_list_add(
         app->variable_item_list, "UI Background", UI_COLOR_COUNT + 2, ui_bg_color_changed, app);
     app->ui_bg_item = item;
+    app->ui_bg_row = variable_item_list_get_item_count(app->variable_item_list) - 1;
     ui_bg_item_sync(app);
 
     /* The gradient rows belong to UI Background, so they sit directly under
@@ -760,6 +789,7 @@ static void build_settings_list(NotificationAppSettings* app) {
      * foreground hue is offset 180° from the background for legibility. */
     item = variable_item_list_add(
         app->variable_item_list, "UI Foreground", UI_COLOR_COUNT, ui_fg_color_changed, app);
+    app->ui_fg_row = variable_item_list_get_item_count(app->variable_item_list) - 1;
     value_index = app->notification->settings.ui_fg_color_index < UI_COLOR_COUNT
                       ? app->notification->settings.ui_fg_color_index : 0;
     variable_item_set_current_value_index(item, value_index);

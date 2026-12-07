@@ -183,17 +183,19 @@ void canvas_draw_rgb565(
 
 static void canvas_commit_native(Canvas* canvas) {
 #ifndef PERF_OVERLAY_DISABLED
-    {
+    if(momentum_settings.debug_overlay != DebugOverlayOff) {
         /* Debug overlay (perf_probe): fps, free heap/PSRAM, last input latency. */
+        const bool large = momentum_settings.debug_overlay == DebugOverlayLarge;
+        const u8g2_uint_t height = large ? 11 : 7;
         char perf_text[40];
         perf_overlay_text(perf_text, sizeof(perf_text));
         canvas_native_theme(canvas);
-        u8g2_SetFont(canvas->active, u8g2_font_6x10_tr);
+        u8g2_SetFont(canvas->active, large ? u8g2_font_6x10_tr : u8g2_font_4x6_tr);
         const u8g2_uint_t width = u8g2_GetStrWidth(canvas->active, perf_text) + 4;
         u8g2_SetDrawColor(canvas->active, 0);
-        u8g2_DrawBox(canvas->active, 0, CANVAS_SURFACE_HEIGHT - 11, width, 11);
+        u8g2_DrawBox(canvas->active, 0, CANVAS_SURFACE_HEIGHT - height, width, height);
         u8g2_SetDrawColor(canvas->active, 1);
-        u8g2_DrawStr(canvas->active, 2, CANVAS_SURFACE_HEIGHT - 2, perf_text);
+        u8g2_DrawStr(canvas->active, 2, CANVAS_SURFACE_HEIGHT - 1 - (large ? 1 : 0), perf_text);
     }
 #endif
     CanvasSurfaceSpan spans[CANVAS_SURFACE_HEIGHT];
@@ -278,15 +280,25 @@ void canvas_commit(Canvas* canvas) {
         return;
     }
 #ifndef PERF_OVERLAY_DISABLED
-    {
-        /* Debug overlay (perf_probe): fps, free heap/PSRAM, last input latency. */
+    if(momentum_settings.debug_overlay != DebugOverlayOff) {
+        /* Debug overlay (perf_probe): fps, free heap/PSRAM, last input latency.
+         * The 128x64 frame is scaled up on the panel, so even the large size
+         * stays small here. */
+        const bool large = momentum_settings.debug_overlay == DebugOverlayLarge;
         char perf_text[40];
         perf_overlay_text(perf_text, sizeof(perf_text));
         canvas_set_color(canvas, ColorWhite);
-        canvas_draw_box(canvas, 0, 57, 128, 7);
-        canvas_set_color(canvas, ColorBlack);
-        canvas_set_font(canvas, FontKeyboard);
-        canvas_draw_str(canvas, 0, 63, perf_text);
+        if(large) {
+            canvas_draw_box(canvas, 0, 57, 128, 7);
+            canvas_set_color(canvas, ColorBlack);
+            canvas_set_font(canvas, FontKeyboard);
+            canvas_draw_str(canvas, 0, 63, perf_text);
+        } else {
+            canvas_draw_box(canvas, 0, 58, 128, 6);
+            canvas_set_color(canvas, ColorBlack);
+            u8g2_SetFont(canvas->active, u8g2_font_4x6_tr);
+            canvas_draw_str(canvas, 0, 63, perf_text);
+        }
     }
 #endif
     u8g2_SendBuffer(&canvas->fb);

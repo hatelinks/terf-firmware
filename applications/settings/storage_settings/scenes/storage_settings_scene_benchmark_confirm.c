@@ -23,7 +23,7 @@ void storage_settings_scene_benchmark_confirm_on_enter(void* context) {
         dialog_ex_set_header(dialog_ex, "Benchmark SD Card?", 64, 0, AlignCenter, AlignTop);
         dialog_ex_set_text(
             dialog_ex,
-            "SD will be tested in SPI\nmode. Learn more:\nr.flipper.net/sd_test",
+            "SD will be tested in SPI\nmode.",
             0,
             12,
             AlignLeft,

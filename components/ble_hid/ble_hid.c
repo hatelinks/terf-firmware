@@ -168,7 +168,7 @@ static const uint8_t ble_hid_report_map[] = {
 };
 
 static const uint8_t hid_information[] = {0x11, 0x01, 0x00, 0x02};
-static const char hid_manufacturer[] = "Flipper Devices";
+static const char hid_manufacturer[] = "TERF";
 static const uint8_t hid_pnp_id[] = {0x02, 0xc0, 0x16, 0xdf, 0x05, 0x00, 0x01};
 static const uint8_t hid_battery_level = 100;
 

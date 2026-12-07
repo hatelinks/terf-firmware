@@ -43,6 +43,14 @@ typedef enum {
     BrowserPathModeCount,
 } BrowserPathMode;
 
+/* Debug line with fps, free memory and input latency at the screen bottom. */
+typedef enum {
+    DebugOverlayOff = 0,
+    DebugOverlaySmall,
+    DebugOverlayLarge,
+    DebugOverlayCount,
+} DebugOverlay;
+
 typedef struct {
     char asset_pack[ASSET_PACKS_NAME_LEN];
     uint32_t anim_speed;
@@ -88,6 +96,7 @@ typedef struct {
     uint32_t theme_primary;
     uint32_t theme_secondary;
     uint32_t theme_background;
+    DebugOverlay debug_overlay;
 } MomentumSettings;
 
 /* Every persisted setting is described once, in momentum_settings_entries.
@@ -120,7 +129,7 @@ typedef struct {
 /* Tripwire: adding a field to MomentumSettings without adding its table row
  * would leave it unsaved and invisible to change detection. Bump this only
  * together with the corresponding momentum_settings_entries row. */
-#define MOMENTUM_SETTINGS_ENTRY_COUNT 38
+#define MOMENTUM_SETTINGS_ENTRY_COUNT 39
 
 extern const MomentumSettingsEntry momentum_settings_entries[];
 extern const size_t momentum_settings_entry_count;

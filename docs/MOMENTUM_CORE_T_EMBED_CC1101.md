@@ -101,6 +101,10 @@ Momentum and Flipper firmware have no color themes, only asset packs; a pack can
 
 The SD package has three examples in `/ext/themes`: Matrix, Amber and Ocean.
 
+## Debug overlay
+
+**TERF > Misc > Screen > Debug Overlay** shows a line at the bottom of every screen with frames per second, free internal memory and PSRAM in KB, and the last input latency. `OFF` by default; `Small` uses a 4x6 font, `Large` the old size. Builds with `PERF_OVERLAY_DISABLED` leave it out entirely.
+
 ## Lockscreen
 
 The locked screen is Momentum's: a cover that slides down over the display carrying a clock, date and unlock prompt, replacing the port's previous closing-doors screen. All eight settings under **Momentum > Interface > Lockscreen** are live:

@@ -266,9 +266,9 @@ bool furi_hal_usb_composite_install(
     s_string_descriptor[1] = s_manuf;
     s_string_descriptor[2] = s_product;
     s_string_descriptor[3] = s_serial;
-    s_string_descriptor[4] = "Flipper HID";
-    s_string_descriptor[5] = "Flipper Serial";
-    s_string_descriptor[6] = "Flipper Storage";
+    s_string_descriptor[4] = "TERF HID";
+    s_string_descriptor[5] = "TERF Serial";
+    s_string_descriptor[6] = "TERF Storage";
     s_string_descriptor[7] = "FIDO U2F";
 
     /* VID/PID */

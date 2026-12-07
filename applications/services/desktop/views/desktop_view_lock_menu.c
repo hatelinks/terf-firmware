@@ -73,13 +73,13 @@ static const CcInfo cc_info[CcIdCount] = {
     [CcDarkMode] = {CcKindToggle, "Dark", &I_CC_DarkMode_16x16, DesktopLockMenuEventDarkModeToggle},
     [CcWake] = {CcKindToggle, "Wake", &I_CC_Wake_16x16, DesktopLockMenuEventWakeToggle},
     [CcPcLink] =
-        {CcKindToggle, "PC Link", &I_CC_Qflipper_16x16, DesktopLockMenuEventPcLinkToggle},
+        {CcKindToggle, "PC Link", &I_CC_PcLink_16x16, DesktopLockMenuEventPcLinkToggle},
     [CcLock] = {CcKindAction, "Lock", &I_CC_Lock_16x16, DesktopLockMenuEventLock},
     [CcSettings] = {CcKindAction, "Set", &I_CC_Settings_16x16, DesktopLockMenuEventOpenSettings},
     [CcUsbStorage] =
         {CcKindAction, "USB", &I_CC_UsbStorage_16x16, DesktopLockMenuEventUsbStorage},
     [CcMesh] = {CcKindAction, "Mesh", &I_CC_Mesh_16x16, DesktopLockMenuEventMeshClients},
-    [CcWebFs] = {CcKindAction, "Files", &I_CC_Wifi_16x16, DesktopLockMenuEventWebFs},
+    [CcWebFs] = {CcKindAction, "Files", &I_CC_Files_16x16, DesktopLockMenuEventWebFs},
     [CcBattery] =
         {CcKindAction, "Battery", &I_Battery_16x16, DesktopLockMenuEventOpenPower},
     [CcBrightness] = {CcKindSlider, "Bright", &I_CC_Brightness_16x16, 0},
@@ -506,8 +506,8 @@ static void cc_draw_momentum(Canvas* canvas, const DesktopLockMenuViewModel* m) 
             icon = &I_CC_Settings_16x16;
             break;
         case MomentumCcQFlipper:
-            /* QFlipper hand/device mark, toggled when PC Link owns USB. */
-            icon = m->usb_storage_mode ? &I_CC_UsbStorage_16x16 : &I_CC_Qflipper_16x16;
+            /* PC Link mark, toggled when PC Link owns USB. */
+            icon = m->usb_storage_mode ? &I_CC_UsbStorage_16x16 : &I_CC_PcLink_16x16;
             enabled = !m->usb_storage_mode && m->qflipper_on;
             break;
         case MomentumCcLock:

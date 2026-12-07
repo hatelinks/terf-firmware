@@ -1,5 +1,6 @@
 App(
     appid="mic_logger",
+    fap_icon="mic_logger_10px.png",
     name="Mic Logger",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="mic_logger_app",

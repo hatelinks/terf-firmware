@@ -1,5 +1,6 @@
 App(
     appid="mic_waterfall",
+    fap_icon="mic_waterfall_10px.png",
     name="Mic Waterfall",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="mic_waterfall_app",

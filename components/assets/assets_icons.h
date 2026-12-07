@@ -50,6 +50,9 @@ extern const Icon A_PowerProfiler_14;
 extern const Icon A_Bluetooth_14;
 extern const Icon A_Nrf24_14;
 extern const Icon A_Wifi_14;
+extern const Icon A_Marauder_14;
+extern const Icon I_CC_PcLink_16x16;
+extern const Icon I_CC_Files_16x16;
 extern const Icon A_Wardriving_14;
 extern const Icon A_Levelup_128x64;
 

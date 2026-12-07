@@ -1,5 +1,6 @@
 App(
     appid="mic_level",
+    fap_icon="mic_level_10px.png",
     name="Mic Level",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="mic_level_app",

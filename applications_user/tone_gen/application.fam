@@ -1,5 +1,6 @@
 App(
     appid="tone_gen",
+    fap_icon="tone_gen_10px.png",
     name="Tone Generator",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="tone_gen_app",

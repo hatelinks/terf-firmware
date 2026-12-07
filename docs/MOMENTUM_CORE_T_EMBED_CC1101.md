@@ -69,13 +69,37 @@ Navigation on the T-Embed's rotary encoder:
 
 `Wii` is a grid: up/down moves within a column, left/right between columns. `C64` and `Compact` use left/right to switch columns.
 
-The default is `List`, the stock menu. Upstream Momentum defaults to `DSi`, so a `.momentum_settings.txt` carried over from Momentum will select DSi rather than the default here.
+The default is `List`. On the main menu it is drawn on the native 320x170 canvas: a header with the position counter and four rows of 36 px, each with the app icon at double size. The selected row is filled with the theme's primary color (see [Theme](#theme)). Icons do not animate. A long name is cut with "..." in the other rows; in the selected row it scrolls after a 1 s pause until its end is visible, pauses and starts over, redrawing only that row. A name that fits causes no redraw, so one wheel step sends two rows and the counter. Upstream Momentum defaults to `DSi`, so a `.momentum_settings.txt` carried over from Momentum will select DSi rather than the default here.
 
 `Vertical` rotates the canvas and honours the left-handed setting (`FuriHalRtcFlagHandOrient`), which swaps its left and right.
 
-The `PS4` style shows the dolphin level, read through the public `dolphin_stats()` API rather than upstream's reach into `dolphin->state->data.icounter`. The `MNTM` style shows the device name, clock, battery percentage, charge state and 5 V OTG state.
+The `PS4` style shows the mascot level, read through the public `dolphin_stats()` API rather than upstream's reach into `dolphin->state->data.icounter`. The `MNTM` style shows the device name, clock, battery percentage, charge state and 5 V OTG state.
 
-Because the port renders a 128x64 logical framebuffer and aspect-fit scales it to the 320x170 LCD, the styles keep Momentum's pixel-exact layout rather than being re-laid out for the wider panel.
+The other styles render a 128x64 logical framebuffer that is aspect-fit scaled to the 320x170 LCD, so they keep Momentum's pixel-exact layout rather than being re-laid out for the wider panel.
+
+## Theme
+
+The native screens take their colors from a theme in Bruce's format: three RGB565 values, `priColor` for the selection and accents, `secColor` for lines and the scrollbar, `bgColor` for the background. Text colors are derived from them so any theme stays readable. The default is Bruce's own (`A80F`, `880F`, `0000`). The values are saved in the settings file as `theme_primary`, `theme_secondary` and `theme_background`.
+
+**Settings > Interface** has the controls:
+
+- **Theme**: built-in presets (Bruce, Pink, Purple, Blue, Cyan, Green, Yellow, Orange, Red, White, Paper). Any other combination shows as `Custom`.
+- **Accent**: the primary color in 24 hues; the secondary color follows it.
+- **Background**: Black, Charcoal, Navy, Wine, Forest or White.
+- **Theme file**: opens a file and takes its colors. It reads Bruce theme files, `bruce.conf` from a Bruce backup, and `theme.json` inside an asset pack. The browser starts in the active pack's `theme.json` when there is one, otherwise in `/ext/themes`.
+- **System UI**: paints the classic 128x64 screens with the theme. It sets **Sound & Display > UI Background** to the primary color as a custom color and picks black or white for the foreground. That setting can still be changed there.
+
+Momentum and Flipper firmware have no color themes, only asset packs; a pack can carry its colors in `theme.json`. A theme file only needs `priColor`; without `secColor` Bruce's rule `priColor - 0x2000` applies, without `bgColor` the background is black. Values are hex RGB565 (`"A80F"`, `"0xA80F"`) or `"#RRGGBB"`:
+
+```json
+{
+  "priColor": "07E0",
+  "secColor": "0400",
+  "bgColor": "0000"
+}
+```
+
+The SD package has three examples in `/ext/themes`: Matrix, Amber and Ocean.
 
 ## Lockscreen
 
@@ -97,7 +121,7 @@ Unlocking without a PIN is Back three times. **With a PIN set, rotate up to open
 - **Lock On Boot** — lock at startup when a PIN is set. On by default, which is both upstream's default and what this port did unconditionally before. With no PIN set it has no effect.
 - **Locked USB RPC** / **Locked BLE RPC** — allow qFlipper and BLE serial to open an RPC session while the device is locked. Both off by default, so a locked device refuses RPC on either transport.
 
-**Momentum > Misc > Dolphin Sad Timer** sets how long the dolphin waits before getting sadder on its own, from `30 M` to `48 H`, defaulting to `6 H`. `OFF` stops the timer entirely rather than arming it with a zero period.
+**Momentum > Misc > Mood Timer** sets how long the mascot waits before getting sadder on its own, from `30 M` to `48 H`, defaulting to `6 H`. `OFF` stops the timer entirely rather than arming it with a zero period.
 
 Two Momentum settings are persisted and sanitized but not yet wired: `favorite_timeout`, which needs upstream's archive favourite-timeout helper plus hooks in the NFC and LFRFID emulate scenes, and `bad_pins_format`, which formats storage after ten failed PIN attempts.
 

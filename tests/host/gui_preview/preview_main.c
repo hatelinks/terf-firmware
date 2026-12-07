@@ -11,6 +11,8 @@
 #include <modules/variable_item_list.h>
 
 #include "preview_host.h"
+#include "preview_icons.h"
+#include "modules/menu_native.h"
 #include "preview_view.h"
 #include "views/desktop_home_draw.h"
 #include "views/desktop_quick_draw.h"
@@ -111,6 +113,129 @@ int main(int argc, char** argv) {
     desktop_quick_draw_spi_test(canvas, 8);
     canvas_commit(canvas);
     preview_save(out(dir, "spi_test"));
+
+    // Main menu: the color list.
+    const Icon* menu_icons[] = {
+        &preview_I_Apps_10px,
+        &preview_A_Sub1ghz_14,
+        &preview_A_NFC_14,
+        &preview_A_Infrared_14,
+        &preview_A_GPIO_14,
+        &preview_A_BadUsb_14,
+        &preview_A_FileManager_14,
+        &preview_A_Plugins_14,
+        &preview_A_Settings_14,
+    };
+    const char* menu_labels[] = {
+        "Applications",
+        "Sub-GHz",
+        "NFC",
+        "Infrared",
+        "GPIO",
+        "Bad USB",
+        "Archive",
+        "A very long application name that does not fit",
+        "Settings",
+    };
+    const size_t menu_count = COUNT_OF(menu_labels);
+    MenuNativeRow menu_all[COUNT_OF(menu_labels)];
+    for(size_t i = 0; i < menu_count; i++) {
+        menu_all[i].label = menu_labels[i];
+        menu_all[i].icon = preview_icon_animation(menu_icons[i]);
+    }
+
+    size_t menu_top = menu_native_top(0, 0, menu_count);
+    preview_begin(canvas, true);
+    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 0, menu_count, 0);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu"));
+
+    // One wheel step inside the window: two rows and the counter are sent.
+    preview_begin(canvas, true);
+    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 1, menu_count, 0);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_step"));
+    assert(preview_last_sent_pixels() > 0);
+    assert(preview_last_sent_pixels() <= CANVAS_NATIVE_WIDTH * (2 * 36 + 26));
+
+    // Past the window the list scrolls by one row.
+    menu_top = menu_native_top(menu_top, 4, menu_count);
+    assert(menu_top == 1);
+    menu_top = menu_native_top(menu_top, 7, menu_count);
+    assert(menu_top == 4);
+    preview_begin(canvas, true);
+    const size_t overflow = menu_native_draw(
+        canvas,
+        "TERF",
+        &preview_I_TerfMark_16x16,
+        &menu_all[menu_top],
+        MENU_NATIVE_VISIBLE,
+        menu_top,
+        7,
+        menu_count,
+        0);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_long_label"));
+    assert(overflow > 0);
+
+    // The long selected label scrolls after a pause; only its row is sent.
+    assert(menu_native_scroll_offset(MENU_NATIVE_SCROLL_PAUSE - 1, overflow) == 0);
+    const uint32_t ticks = MENU_NATIVE_SCROLL_PAUSE + 40;
+    preview_begin(canvas, true);
+    menu_native_draw(
+        canvas,
+        "TERF",
+        &preview_I_TerfMark_16x16,
+        &menu_all[menu_top],
+        MENU_NATIVE_VISIBLE,
+        menu_top,
+        7,
+        menu_count,
+        ticks);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_scroll"));
+    assert(preview_last_sent_pixels() > 0);
+    assert(preview_last_sent_pixels() <= CANVAS_NATIVE_WIDTH * 36);
+
+    // It stops with its end in view, then starts over.
+    const uint32_t moving = (overflow + MENU_NATIVE_SCROLL_STEP - 1) / MENU_NATIVE_SCROLL_STEP;
+    assert(menu_native_scroll_offset(MENU_NATIVE_SCROLL_PAUSE + moving, overflow) == overflow);
+    assert(
+        menu_native_scroll_offset(MENU_NATIVE_SCROLL_PAUSE * 2 + moving, overflow) == 0);
+    assert(menu_native_scroll_offset(1000, 0) == 0);
+    preview_begin(canvas, true);
+    menu_native_draw(
+        canvas,
+        "TERF",
+        &preview_I_TerfMark_16x16,
+        &menu_all[menu_top],
+        MENU_NATIVE_VISIBLE,
+        menu_top,
+        7,
+        menu_count,
+        MENU_NATIVE_SCROLL_PAUSE + moving);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_scroll_end"));
+
+    // Other themes: the colors come from the settings, text stays readable.
+    for(size_t i = 0; i < terf_theme_preset_count; i++) {
+        const char* name = terf_theme_presets[i].name;
+        if(strcmp(name, "Cyan") && strcmp(name, "Paper")) continue;
+        menu_native_set_theme(&terf_theme_presets[i].theme);
+        preview_begin(canvas, true);
+        menu_native_draw(
+            canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, 0, 0, menu_count, 0);
+        canvas_commit(canvas);
+        char file[32];
+        snprintf(file, sizeof(file), "menu_theme_%s", name);
+        preview_save(out(dir, file));
+    }
+    menu_native_set_theme(&terf_theme_presets[0].theme);
+
+    // Wrapping from the last row to the first jumps back to the top.
+    assert(menu_native_top(menu_top, 0, menu_count) == 0);
+    assert(menu_native_top(0, 8, menu_count) == 5);
+    assert(menu_native_top(3, 1, 3) == 0);
 
     // Compatibility layer: a 128x64 frame scaled to the panel.
     preview_begin(canvas, false);

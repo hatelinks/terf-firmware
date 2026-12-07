@@ -1,7 +1,0 @@
-# Harmless strings that contain "jam". Fixed strings, case-insensitive.
-# Add an entry only after checking it is not jammer code.
-Benjamin
-Jamison
-James
-Jamulus
-pajama

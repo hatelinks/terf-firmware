@@ -2,6 +2,7 @@
 
 #include "../canvas_i.h" // canvas_set_orientation, for the Vertical style
 #include "../elements.h"
+#include "menu_native.h"
 
 #include <assets_icons.h>
 #include <dolphin/dolphin.h>
@@ -13,6 +14,7 @@
 
 struct Menu {
     View* view;
+    bool native;
 
     FuriTimer* scroll_timer;
 };
@@ -35,6 +37,11 @@ typedef struct {
 
     size_t scroll_counter;
     size_t vertical_offset;
+
+    /* Drawn as the color list on the 320x170 canvas, see menu_set_native(). */
+    bool native;
+    /* Pixels the selected label does not fit by, from the last frame. */
+    size_t native_overflow;
 } MenuModel;
 
 static void menu_process_up(Menu* menu);
@@ -106,8 +113,52 @@ static size_t menu_scroll_counter(MenuModel* model, bool selected) {
     return scroll_counter;
 }
 
+static void menu_draw_native(Canvas* canvas, MenuModel* model) {
+    const size_t count = MenuItemArray_size(model->items);
+    const size_t top = menu_native_top(model->vertical_offset, model->position, count);
+    model->vertical_offset = top;
+
+    const TerfTheme theme = {
+        momentum_settings.theme_primary,
+        momentum_settings.theme_secondary,
+        momentum_settings.theme_background,
+    };
+    menu_native_set_theme(&theme);
+
+    MenuNativeRow rows[MENU_NATIVE_VISIBLE];
+    FuriString* names[MENU_NATIVE_VISIBLE] = {0};
+    size_t visible = 0;
+    for(; visible < MENU_NATIVE_VISIBLE && top + visible < count; visible++) {
+        MenuItem* item = MenuItemArray_get(model->items, top + visible);
+        names[visible] = furi_string_alloc();
+        menu_get_name(item, names[visible], false);
+        rows[visible].label = furi_string_get_cstr(names[visible]);
+        rows[visible].icon = item->icon;
+    }
+
+    model->native_overflow = menu_native_draw(
+        canvas,
+        "TERF",
+        &I_TerfMark_16x16,
+        rows,
+        visible,
+        top,
+        model->position,
+        count,
+        model->scroll_counter);
+
+    for(size_t i = 0; i < visible; i++) {
+        furi_string_free(names[i]);
+    }
+}
+
 static void menu_draw_callback(Canvas* canvas, void* _model) {
     MenuModel* model = _model;
+
+    if(model->native && canvas_is_native(canvas)) {
+        menu_draw_native(canvas, model);
+        return;
+    }
 
     canvas_clear(canvas);
 
@@ -660,11 +711,31 @@ static bool menu_input_callback(InputEvent* event, void* context) {
 
 static void menu_scroll_timer_callback(void* context) {
     Menu* menu = context;
+    if(menu->native) {
+        /* Redraw only while the selected label is too long to fit. */
+        bool scrolling = false;
+        with_view_model(
+            menu->view,
+            MenuModel * model,
+            {
+                scrolling = model->native_overflow > 0;
+                if(scrolling) model->scroll_counter++;
+            },
+            scrolling);
+        return;
+    }
     with_view_model(menu->view, MenuModel * model, { model->scroll_counter++; }, true);
 }
 
 static void menu_enter(void* context) {
     Menu* menu = context;
+    /* The color list has no icon animation. The timer moves a selected label
+     * that is too long; for one that fits it causes no redraw. */
+    if(menu->native) {
+        with_view_model(menu->view, MenuModel * model, { model->scroll_counter = 0; }, true);
+        furi_timer_start(menu->scroll_timer, MENU_NATIVE_SCROLL_TICK_MS);
+        return;
+    }
     with_view_model(
         menu->view,
         MenuModel * model,
@@ -737,6 +808,16 @@ View* menu_get_view(Menu* menu) {
     return menu->view;
 }
 
+void menu_set_native(Menu* menu, bool native) {
+    furi_check(menu);
+    /* The color list replaces the List style only. The other styles are
+     * 128x64 layouts and stay on the compatibility layer. */
+    native = native && momentum_settings.menu_style == MenuStyleList;
+    menu->native = native;
+    view_set_native(menu->view, native);
+    with_view_model(menu->view, MenuModel * model, { model->native = native; }, true);
+}
+
 void menu_add_item(
     Menu* menu,
     const char* label,
@@ -778,6 +859,7 @@ void menu_reset(Menu* menu) {
             MenuItemArray_reset(model->items);
             model->position = 0;
             model->vertical_offset = 0;
+            model->scroll_counter = 0;
         },
         true);
 }
@@ -820,8 +902,10 @@ static void menu_set_position(Menu* menu, size_t position) {
                 MenuItem* item = MenuItemArray_get(model->items, model->position);
                 icon_animation_stop(item->icon);
 
-                item = MenuItemArray_get(model->items, position);
-                icon_animation_start(item->icon);
+                if(!model->native) {
+                    item = MenuItemArray_get(model->items, position);
+                    icon_animation_start(item->icon);
+                }
 
                 model->position = position;
             }

@@ -26,7 +26,8 @@ Early development. Expect breaking changes. Back up the full flash before the fi
 - **Controls built for the wheel.** Interrupt-driven rotary encoder, push, and a back key, with
   gestures such as home, lock and screenshot ([docs/INPUT_T_EMBED.md](docs/INPUT_T_EMBED.md)).
 - **Bruce JavaScript API.** Runs Bruce-compatible `.js` scripts next to the Flipper JS runtime.
-- **Color UI** on the 320x170 display.
+- **Color UI** on the 320x170 display, with a main menu sized for the wheel, its own TERF mark and color themes (Bruce theme files work too)
+  in place of the Flipper mascot.
 - **Speed.** A perf probe and a CI perf budget keep frame time and size under control.
 - **Radios and interfaces:** Sub-GHz (CC1101), NFC (PN532), nRF24L01, infrared, BLE, Wi-Fi, USB,
   microphone, RGB ring, microSD.
@@ -35,7 +36,6 @@ Early development. Expect breaking changes. Back up the full flash before the fi
 
 - **One board.** Only the T-Embed CC1101 (Plus). Waveshare C6 and DIY ESP32-S3 are removed.
 - **No jammers.** Sub-GHz, IR and nRF24 jammers are removed from the firmware and the SD package.
-  CI fails if jammer strings appear in a build.
 - **One firmware on the chip.** No Dual Boot, no OTA. Updates are flashed over USB.
 - **Removed:** Streaming (AirPlay, Chromecast, DLNA), Wi-Fi firmware and SD updates.
 - **Optional Wi-Fi modules, off by default.** Switch them on in Momentum Settings > Wi-Fi Modules:

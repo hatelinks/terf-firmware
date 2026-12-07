@@ -1,6 +1,8 @@
 // Host side of the canvas: display HAL in memory, frames written as PPM.
 #include "preview_host.h"
 
+#include <icon_i.h>
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -139,34 +141,37 @@ void compress_icon_decode(CompressIcon* instance, const uint8_t* icon_data, uint
 }
 
 const uint8_t* icon_get_frame_data(const Icon* instance, uint32_t frame) {
-    (void)instance;
-    (void)frame;
-    return NULL;
+    return instance->frames[frame];
 }
 
 uint16_t icon_get_width(const Icon* instance) {
-    (void)instance;
-    return 0;
+    return instance->width;
 }
 
 uint16_t icon_get_height(const Icon* instance) {
-    (void)instance;
-    return 0;
+    return instance->height;
+}
+
+struct IconAnimation {
+    const Icon* icon;
+};
+
+IconAnimation* preview_icon_animation(const Icon* icon) {
+    IconAnimation* animation = malloc(sizeof(IconAnimation));
+    animation->icon = icon;
+    return animation;
 }
 
 const uint8_t* icon_animation_get_data(const IconAnimation* instance) {
-    (void)instance;
-    return NULL;
+    return instance->icon->frames[0];
 }
 
 uint8_t icon_animation_get_width(const IconAnimation* instance) {
-    (void)instance;
-    return 0;
+    return instance->icon->width;
 }
 
 uint8_t icon_animation_get_height(const IconAnimation* instance) {
-    (void)instance;
-    return 0;
+    return instance->icon->height;
 }
 
 static const u8x8_display_info_t mono_display_info = {

@@ -548,6 +548,8 @@ static LoaderMenuApp* loader_menu_app_alloc(LoaderMenu* loader_menu) {
     app->gui = furi_record_open(RECORD_GUI);
     app->view_dispatcher = view_dispatcher_alloc();
     app->primary_menu = menu_alloc();
+    /* Color list sized for the panel and the wheel (List style only). */
+    menu_set_native(app->primary_menu, true);
     app->settings_menu = submenu_alloc();
     app->layout = furi_string_alloc();
     view_dispatcher_set_event_callback_context(app->view_dispatcher, loader_menu);

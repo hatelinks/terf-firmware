@@ -4,6 +4,7 @@
 #include <string.h>
 
 #include "momentum/settings_core.h"
+#include "momentum/theme.h"
 
 static void test_defaults_and_sanitizing(void) {
     MomentumSettings settings;
@@ -188,6 +189,85 @@ static void test_unsigned_entries_do_not_wrap(void) {
     assert(momentum_settings_entry_get(entry_named("cycle_anims"), &settings) == -5);
 }
 
+static void test_theme_defaults(void) {
+    MomentumSettings settings;
+    momentum_settings_set_defaults(&settings);
+    assert(settings.theme_primary == 0xA80FU);
+    assert(settings.theme_secondary == 0x880FU);
+    assert(settings.theme_background == 0x0000U);
+
+    settings.theme_primary = 0x12345U;
+    momentum_settings_sanitize(&settings);
+    assert(settings.theme_primary == 0xFFFFU);
+
+    const TerfTheme bruce = {0xA80F, 0x880F, 0x0000};
+    assert(terf_theme_preset_find(&bruce) == 0);
+}
+
+static void test_theme_colors(void) {
+    assert(terf_theme_rgb565_to_rgb888(0xFFFF) == 0xFFFFFFU);
+    assert(terf_theme_rgb565_to_rgb888(0x0000) == 0x000000U);
+    assert(terf_theme_rgb888_to_rgb565(0xFF0000U) == 0xF800);
+    for(uint32_t c = 0; c <= 0xFFFFU; c++) {
+        assert(terf_theme_rgb888_to_rgb565(terf_theme_rgb565_to_rgb888((uint16_t)c)) == c);
+    }
+    for(uint8_t step = 0; step < TERF_THEME_HUE_STEPS; step++) {
+        assert(terf_theme_hue_step(terf_theme_hue_color(step)) == step);
+    }
+
+    /* Presets derive their secondary color like the Accent row does. */
+    for(size_t i = 1; i < terf_theme_preset_count; i++) {
+        const TerfTheme* theme = &terf_theme_presets[i].theme;
+        assert(theme->secondary == terf_theme_secondary_for(theme->primary));
+        assert(terf_theme_preset_find(theme) == i);
+    }
+
+    TerfThemePalette palette;
+    terf_theme_palette(&terf_theme_presets[0].theme, &palette);
+    assert(palette.primary == 0xAD007BU);
+    assert(palette.text_sel == 0xFFFFFFU);
+    assert(palette.text == 0xD9D9D9U);
+
+    /* A light primary takes dark text, a light background dark labels. */
+    const TerfTheme light = {0xFFE0, 0xBDE0, 0xFFFF};
+    terf_theme_palette(&light, &palette);
+    assert(palette.text_sel == 0x000000U);
+    assert(palette.text == 0x262626U);
+}
+
+static void test_theme_parse(void) {
+    TerfTheme theme = {1, 2, 3};
+
+    /* bruce.conf and Bruce theme files. */
+    assert(terf_theme_parse(
+        "{\"wifiAp\":{\"ssid\":\"x\"},\"priColor\":\"A80F\",\"secColor\":\"880F\","
+        "\"bgColor\":\"0\",\"rot\":1}",
+        &theme));
+    assert(theme.primary == 0xA80F && theme.secondary == 0x880F && theme.background == 0);
+
+    assert(terf_theme_parse("{\n  \"priColor\" : \"0x07ff\"\n}", &theme));
+    assert(theme.primary == 0x07FF);
+    assert(theme.secondary == terf_theme_secondary_for(0x07FF));
+    assert(theme.background == 0);
+
+    assert(terf_theme_parse("{\"priColor\":\"F81F\"}", &theme));
+    assert(theme.secondary == 0xD81F);
+
+    assert(terf_theme_parse("{\"priColor\":\"#FF0000\",\"bgColor\":\"#FFFFFF\"}", &theme));
+    assert(theme.primary == 0xF800 && theme.background == 0xFFFF);
+
+    /* Unusable files leave the theme as it was. */
+    const TerfTheme before = theme;
+    assert(!terf_theme_parse("", &theme));
+    assert(!terf_theme_parse("{\"priColorX\":\"A80F\"}", &theme));
+    assert(!terf_theme_parse("{\"priColor\":\"12345\"}", &theme));
+    assert(!terf_theme_parse("{\"priColor\":\"#FFF\"}", &theme));
+    assert(!terf_theme_parse("{\"priColor\":\"zz\"}", &theme));
+    assert(!terf_theme_parse("{\"priColor\"", &theme));
+    assert(!terf_theme_parse(NULL, &theme));
+    assert(memcmp(&before, &theme, sizeof(theme)) == 0);
+}
+
 int main(void) {
     test_defaults_and_sanitizing();
     test_pack_names();
@@ -195,6 +275,9 @@ int main(void) {
     test_entry_table_is_well_formed();
     test_equal_covers_every_entry();
     test_unsigned_entries_do_not_wrap();
+    test_theme_defaults();
+    test_theme_colors();
+    test_theme_parse();
     puts("Momentum core host tests passed.");
     return 0;
 }

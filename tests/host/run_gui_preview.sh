@@ -17,6 +17,7 @@ ${CC:-cc} -std=gnu11 -O1 -g -w -fsanitize=address,undefined -DPERF_OVERLAY_DISAB
     -I"$REPO/components/input" \
     -I"$REPO/components/assets" \
     -I"$REPO/components" \
+    -I"$REPO/lib" \
     -I"$REPO/components/u8g2" \
     -I"$REPO/components/mlib" \
     -I"$REPO/components/furi_hal" \
@@ -32,6 +33,8 @@ ${CC:-cc} -std=gnu11 -O1 -g -w -fsanitize=address,undefined -DPERF_OVERLAY_DISAB
     "$U8G2/u8x8_setup.c" \
     "$REPO/applications/services/desktop/views/desktop_home_draw.c" \
     "$REPO/applications/services/desktop/views/desktop_quick_draw.c" \
+    "$REPO/components/gui/modules/menu_native.c" \
+    "$REPO/lib/momentum/theme.c" \
     "$REPO/components/gui/elements.c" \
     "$REPO/components/gui/modules/submenu.c" \
     "$REPO/components/gui/modules/variable_item_list.c" \

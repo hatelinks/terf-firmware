@@ -80,5 +80,9 @@ void desktop_lock_menu_set_states(
  *  the tile list or disturbing wheel/slider state. */
 void desktop_lock_menu_refresh_live(DesktopLockMenuView* lock_menu);
 
+/** Drop anything that must not outlive the menu: an unconfirmed display
+ *  clock test falls back to the safe clock. */
+void desktop_lock_menu_leave(DesktopLockMenuView* lock_menu);
+
 DesktopLockMenuView* desktop_lock_menu_alloc(void);
 void desktop_lock_menu_free(DesktopLockMenuView* lock_menu);

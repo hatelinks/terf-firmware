@@ -8,11 +8,13 @@
 #include <furi_hal_power.h>
 #include <furi_hal_rtc.h>
 #include <wifi/wlan_hal.h>
+#include <furi_hal_display.h>
 #include <stdio.h>
 
 #include "../desktop_i.h"
 #include "../helpers/qflipper_bridge.h"
 #include "desktop_view_lock_menu.h"
+#include "desktop_quick_draw.h"
 
 /* Two selectable Control Centers: T-Embed restores the exact OFW scrolling
  * menu saved on August 28 before the Momentum port, while Momentum keeps its
@@ -32,6 +34,7 @@ typedef enum {
     CcBattery,
     CcBrightness,
     CcVolume,
+    CcFastSpi,
     CcIdCount,
 } CcId;
 
@@ -81,10 +84,17 @@ static const CcInfo cc_info[CcIdCount] = {
         {CcKindAction, "Battery", &I_Battery_16x16, DesktopLockMenuEventOpenPower},
     [CcBrightness] = {CcKindSlider, "Bright", &I_CC_Brightness_16x16, 0},
     [CcVolume] = {CcKindSlider, "Volume", &I_CC_Volume_16x16, 0},
+    [CcFastSpi] = {CcKindToggle, "80 MHz", NULL, 0},
 };
 
 #define OFW_MENU_VISIBLE 3
 #define CC_BRIGHTNESS_MIN 0.20f
+
+/* The fast panel clock is kept only after the user confirms a clean picture
+ * within this time; otherwise the clock falls back on its own. */
+#define CC_SPI_TEST_MS 10000
+static uint32_t s_spi_test_deadline = 0;
+static bool s_spi_test = false;
 
 /* Exact August 28 pre-Momentum T-Embed row set, built from availability. */
 static CcId s_items[CcIdCount];
@@ -108,11 +118,24 @@ static char s_message[LOCK_MENU_MESSAGE_LEN];
 static char s_hint[LOCK_MENU_MESSAGE_LEN];
 static bool s_has_message = false;
 
+static void cc_spi_test_finish(bool keep) {
+    if(!s_spi_test) return;
+    s_spi_test = false;
+    if(keep) {
+        furi_hal_display_store_fast_spi(true);
+    } else {
+        furi_hal_display_set_fast_spi(false);
+    }
+}
+
 /* Used while formatting the OFW list's live Brightness/Volume labels. */
 static float cc_slider_value(CcId id);
 
 static void cc_build_items(bool usb_available) {
     s_count = 0;
+    /* Brightness is set here and nowhere else, so it comes first. */
+    s_items[s_count++] = CcBrightness;
+    s_items[s_count++] = CcVolume;
     if(usb_available) {
         s_items[s_count++] = CcPcLink;
         s_items[s_count++] = CcUsbStorage;
@@ -122,13 +145,14 @@ static void cc_build_items(bool usb_available) {
     s_items[s_count++] = CcWebFs;
     s_items[s_count++] = CcMesh;
     s_items[s_count++] = CcWake;
+    s_items[s_count++] = CcFastSpi;
 }
 
 static void cc_scroll_to(DesktopLockMenuViewModel* model) {
     if(model->idx < model->top_row) {
         model->top_row = model->idx;
-    } else if(model->idx >= model->top_row + OFW_MENU_VISIBLE) {
-        model->top_row = model->idx - OFW_MENU_VISIBLE + 1;
+    } else if(model->idx >= model->top_row + DESKTOP_QUICK_VISIBLE) {
+        model->top_row = model->idx - DESKTOP_QUICK_VISIBLE + 1;
     }
 }
 
@@ -190,6 +214,13 @@ static void cc_ofw_label(
             "Volume: %u%%%s",
             (unsigned)(cc_slider_value(CcVolume) * 100.0f + 0.5f),
             adjusting ? " *" : "");
+        break;
+    case CcFastSpi:
+        snprintf(
+            text,
+            text_size,
+            "Display: %u MHz",
+            (unsigned)(furi_hal_display_get_spi_speed() / 1000000));
         break;
     default:
         text[0] = '\0';
@@ -266,6 +297,7 @@ void desktop_lock_menu_set_style(
         lock_menu->view,
         DesktopLockMenuViewModel * model,
         {
+            view_set_native(lock_menu->view, style == DesktopControlCenterStyleCurrent);
             if(model->style != style) {
                 model->style = style;
                 model->idx = 0;
@@ -335,8 +367,16 @@ void desktop_lock_menu_set_states(
         true);
 }
 
+void desktop_lock_menu_leave(DesktopLockMenuView* lock_menu) {
+    UNUSED(lock_menu);
+    cc_spi_test_finish(false);
+}
+
 void desktop_lock_menu_refresh_live(DesktopLockMenuView* lock_menu) {
     if(!lock_menu) return;
+    if(s_spi_test && (int32_t)(s_spi_test_deadline - furi_get_tick()) <= 0) {
+        cc_spi_test_finish(false);
+    }
     with_view_model(lock_menu->view, DesktopLockMenuViewModel * model, { UNUSED(model); }, true);
 }
 
@@ -347,8 +387,12 @@ static void cc_draw_ofw(Canvas* canvas, const DesktopLockMenuViewModel* model) {
     canvas_draw_icon(canvas, 116, STATUS_BAR_Y_SHIFT, &I_DoorRight_70x55);
     canvas_set_font(canvas, FontSecondary);
 
+    /* The scroll position is kept for the taller color list. */
+    uint8_t top = model->top_row;
+    if(model->idx >= top + OFW_MENU_VISIBLE) top = model->idx - OFW_MENU_VISIBLE + 1;
+
     for(uint8_t row = 0; row < OFW_MENU_VISIBLE; ++row) {
-        const uint8_t index = model->top_row + row;
+        const uint8_t index = top + row;
         if(index >= s_count) break;
 
         char label[32];
@@ -366,6 +410,62 @@ static void cc_draw_ofw(Canvas* canvas, const DesktopLockMenuViewModel* model) {
             elements_frame(canvas, 15, 1 + (row * 17) + STATUS_BAR_Y_SHIFT, 98, 15);
         }
     }
+}
+
+static void cc_quick_row(DesktopQuickRow* row, const DesktopLockMenuViewModel* model, CcId id) {
+    static const char* const labels[CcIdCount] = {
+        [CcBluetooth] = "Bluetooth",
+        [CcWifi] = "WiFi",
+        [CcDarkMode] = "Dark mode",
+        [CcWake] = "Wake",
+        [CcPcLink] = "qFlipper",
+        [CcLock] = "Lock",
+        [CcSettings] = "Settings",
+        [CcUsbStorage] = "USB storage",
+        [CcWebFs] = "Web files",
+        [CcMesh] = "Mesh clients",
+        [CcBattery] = "Battery",
+        [CcBrightness] = "Brightness",
+        [CcVolume] = "Volume",
+        [CcFastSpi] = "Display 80 MHz",
+    };
+    row->label = labels[id];
+    row->value = 0;
+    row->on = false;
+    switch(cc_info[id].kind) {
+    case CcKindSlider:
+        row->kind = DesktopQuickRowSlider;
+        row->value = (uint8_t)(cc_slider_value(id) * 100.0f + 0.5f);
+        break;
+    case CcKindToggle:
+        row->kind = DesktopQuickRowToggle;
+        row->on = id == CcBluetooth ? model->bt_on :
+                  id == CcWifi      ? model->wifi_on :
+                  id == CcDarkMode  ? model->dark_on :
+                  id == CcWake      ? model->wake_on :
+                  id == CcPcLink    ? model->qflipper_on :
+                                      furi_hal_display_get_spi_speed() > 40000000;
+        break;
+    default:
+        row->kind = DesktopQuickRowAction;
+        break;
+    }
+}
+
+static void cc_draw_quick(Canvas* canvas, const DesktopLockMenuViewModel* model) {
+    if(s_spi_test) {
+        const uint32_t now = furi_get_tick();
+        const uint32_t left =
+            (int32_t)(s_spi_test_deadline - now) > 0 ? s_spi_test_deadline - now : 0;
+        desktop_quick_draw_spi_test(canvas, (uint8_t)((left + 999) / 1000));
+        return;
+    }
+
+    DesktopQuickRow rows[CcIdCount];
+    for(uint8_t i = 0; i < s_count; i++) {
+        cc_quick_row(&rows[i], model, s_items[i]);
+    }
+    desktop_quick_draw(canvas, rows, s_count, model->top_row, model->idx, model->adjust);
 }
 
 static void cc_draw_momentum(Canvas* canvas, const DesktopLockMenuViewModel* m) {
@@ -483,13 +583,29 @@ void desktop_lock_menu_draw_callback(Canvas* canvas, void* model) {
     canvas_set_color(canvas, ColorBlack);
     canvas_set_font(canvas, FontSecondary);
 
+    const bool native = canvas_is_native(canvas);
     if(m->style == DesktopControlCenterStyleMomentum) {
         cc_draw_momentum(canvas, m);
+    } else if(native) {
+        cc_draw_quick(canvas, m);
     } else {
         cc_draw_ofw(canvas, m);
     }
 
-    if(s_has_message) {
+    if(s_has_message && native) {
+        const bool have_hint = s_hint[0] != '\0';
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_rbox(canvas, 30, 35, 260, 100, 8);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_draw_rframe(canvas, 30, 35, 260, 100, 8);
+        canvas_set_font(canvas, FontPrimary);
+        canvas_draw_str_aligned(canvas, 160, 62, AlignCenter, AlignCenter, s_message);
+        canvas_set_font(canvas, FontSecondary);
+        if(have_hint) {
+            canvas_draw_str_aligned(canvas, 160, 86, AlignCenter, AlignCenter, s_hint);
+        }
+        canvas_draw_str_aligned(canvas, 160, 114, AlignCenter, AlignCenter, "Press any key");
+    } else if(s_has_message) {
         const bool have_hint = s_hint[0] != '\0';
         const uint8_t h = have_hint ? 42 : 32;
         const uint8_t y = 10;
@@ -636,6 +752,16 @@ bool desktop_lock_menu_input_callback(InputEvent* event, void* context) {
         return true;
     }
 
+    if(s_spi_test) {
+        /* OK keeps the fast clock, anything else falls back. */
+        if(event->type == InputTypeShort) {
+            cc_spi_test_finish(event->key == InputKeyOk);
+            with_view_model(
+                lock_menu->view, DesktopLockMenuViewModel * model, { UNUSED(model); }, true);
+        }
+        return true;
+    }
+
     DesktopControlCenterStyle style = DesktopControlCenterStyleCurrent;
     with_view_model(
         lock_menu->view,
@@ -691,6 +817,18 @@ bool desktop_lock_menu_input_callback(InputEvent* event, void* context) {
             if(leaving && lock_menu->notification) {
                 notification_message_save_settings(lock_menu->notification);
             }
+        } else if(selected == CcFastSpi) {
+            if(furi_hal_display_get_spi_speed() > 40000000) {
+                furi_hal_display_set_fast_spi(false);
+                furi_hal_display_store_fast_spi(false);
+            } else if(furi_hal_display_set_fast_spi(true)) {
+                s_spi_test_deadline = furi_get_tick() + furi_ms_to_ticks(CC_SPI_TEST_MS);
+                s_spi_test = true;
+            } else {
+                desktop_lock_menu_show_message(lock_menu, "80 MHz not available", NULL);
+            }
+            with_view_model(
+                lock_menu->view, DesktopLockMenuViewModel * model, { UNUSED(model); }, true);
         } else if(cc_info[selected].event) {
             lock_menu->callback(cc_info[selected].event, lock_menu->context);
         }
@@ -726,6 +864,7 @@ DesktopLockMenuView* desktop_lock_menu_alloc(void) {
             model->usb_storage_mode = false;
         },
         false);
+    view_set_native(lock_menu->view, true);
 
     return lock_menu;
 }

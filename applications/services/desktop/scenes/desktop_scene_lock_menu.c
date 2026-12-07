@@ -307,5 +307,6 @@ bool desktop_scene_lock_menu_on_event(void* context, SceneManagerEvent event) {
 
 void desktop_scene_lock_menu_on_exit(void* context) {
     Desktop* desktop = (Desktop*)context;
+    desktop_lock_menu_leave(desktop->lock_menu);
     gui_set_status_bar_hidden(desktop->gui, false);
 }

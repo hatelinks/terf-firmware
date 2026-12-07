@@ -14,6 +14,7 @@
 #include <esp_lcd_panel_ops.h>
 #include <furi_hal_spi_bus.h>
 #include <furi_hal_speaker.h>
+#include <notification/notification_app.h>
 
 #include "lib/doomgeneric/doomgeneric.h"
 #include "lib/doomgeneric/doomkeys.h"
@@ -37,7 +38,7 @@ extern int     messageToPrint;
 
 void doom_flipper_runtime_init(void* panel, uint16_t w, uint16_t h);
 void doom_flipper_push_key(int pressed, unsigned char doom_key);
-void doom_flipper_alloc_stripe(void);
+bool doom_flipper_alloc_stripe(void);
 void doom_flipper_free_stripe(void);
 
 typedef struct {
@@ -205,13 +206,6 @@ int32_t doom_app(void* p) {
     esp_bt_controller_mem_release(ESP_BT_MODE_BLE);
     FURI_LOG_I(TAG, "Free DRAM after BT release: %zu", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
 
-    /* Release the default speaker HAL so we can own I2S_NUM_0 outright for
-     * Doom's SFX + music mixer. */
-    furi_hal_speaker_deinit();
-    if(!doom_i2s_init()) {
-        FURI_LOG_E(TAG, "doom_i2s_init failed — Doom will run silent");
-    }
-
     esp_lcd_panel_handle_t panel = furi_hal_display_get_panel_handle();
     uint16_t w = furi_hal_display_get_h_res();
     uint16_t h = furi_hal_display_get_v_res();
@@ -220,6 +214,36 @@ int32_t doom_app(void* p) {
         FURI_LOG_E(TAG, "no panel handle");
         goto cleanup;
     }
+
+    /* The frame stripe must live in internal DMA RAM. Take it now, before the
+     * I2S driver claims its DMA buffers; without it no frame reaches the
+     * panel and the splash would just stay frozen. */
+    doom_flipper_runtime_init(panel, w, h);
+    if(!doom_flipper_alloc_stripe()) {
+        FURI_LOG_E(TAG, "not enough DMA RAM for the display, exiting");
+        goto cleanup;
+    }
+
+    /* Follow the system speaker volume and Stealth mode. At 0 the I2S driver is never
+     * started, so nothing can reach the speaker. */
+    NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
+    float volume = notification->settings.speaker_volume;
+    furi_record_close(RECORD_NOTIFICATION);
+    if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode)) volume = 0.0f;
+    FURI_LOG_I(TAG, "speaker volume %d%%", (int)(volume * 100.0f + 0.5f));
+
+    /* Release the default speaker HAL so we can own I2S_NUM_0 outright for
+     * Doom's SFX + music mixer. */
+    furi_hal_speaker_deinit();
+    if(volume <= 0.0f) {
+        FURI_LOG_I(TAG, "sound is off, Doom runs silent");
+    } else {
+        doom_i2s_set_volume(volume);
+        if(!doom_i2s_init()) {
+            FURI_LOG_E(TAG, "doom_i2s_init failed — Doom will run silent");
+        }
+    }
+
     FURI_LOG_I(TAG, "takeover %ux%u, booting doomgeneric", w, h);
 
     /* Show the splash image straight away so the user has something to look
@@ -232,8 +256,6 @@ int32_t doom_app(void* p) {
         furi_hal_spi_bus_unlock();
     }
 
-    doom_flipper_runtime_init(panel, w, h);
-
     /* Boot Doom. doomgeneric_Create() blocks until Doom has fully initialized
      * (WAD loaded, menu ready) — we then pump doomgeneric_Tick() in a loop. */
     char arg0[] = "doom";
@@ -242,7 +264,6 @@ int32_t doom_app(void* p) {
     char* argv[] = {arg0, arg_iwad, arg_wad, NULL};
     int argc = 3;
 
-    doom_flipper_alloc_stripe();
     doomgeneric_Create(argc, argv);
 
     while(!app.quit) {

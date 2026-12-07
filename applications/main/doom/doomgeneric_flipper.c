@@ -29,6 +29,7 @@ typedef struct {
 static DoomKeyQueue s_keyq;
 static FuriMutex* s_keyq_mutex = NULL;
 static uint16_t* s_rgb_stripe = NULL;
+static uint16_t s_stripe_h = 0; /* panel rows per DMA transfer */
 static esp_lcd_panel_handle_t s_panel = NULL;
 static uint16_t s_panel_w = 0;
 static uint16_t s_panel_h = 0;
@@ -103,7 +104,7 @@ void DG_DrawFrame(void) {
     const uint16_t doom_h = DOOMGENERIC_RESY;
 
     const uint32_t* src = (const uint32_t*)DG_ScreenBuffer;
-    const size_t stripe_h = 16;
+    const size_t stripe_h = s_stripe_h;
 
     furi_hal_spi_bus_lock();
     for(uint16_t y0 = 0; y0 < panel_h; y0 += stripe_h) {
@@ -164,18 +165,33 @@ void DG_SetWindowTitle(const char* title) {
 /* Runtime setup called from the Flipper app after doomgeneric_Create()
  * has allocated DG_ScreenBuffer. Allocates the stripe buffer in DMA-capable
  * internal RAM. */
-void doom_flipper_alloc_stripe(void) {
-    if(s_rgb_stripe) return;
-    size_t bytes = (size_t)s_panel_w * 16 * sizeof(uint16_t);
-    s_rgb_stripe = heap_caps_malloc(bytes, MALLOC_CAP_DMA);
-    if(!s_rgb_stripe) {
-        FURI_LOG_E(DOOM_TAG, "stripe alloc failed (%u bytes)", (unsigned)bytes);
+bool doom_flipper_alloc_stripe(void) {
+    if(s_rgb_stripe) return true;
+    /* Internal DMA RAM is tight and fragmented once the FAP is loaded. Try
+     * the fast 16-row stripe first and fall back to fewer rows per transfer;
+     * a smaller stripe only costs a few more SPI transactions per frame. */
+    static const uint16_t rows_try[] = {16, 8, 4, 2, 1};
+    for(size_t i = 0; i < sizeof(rows_try) / sizeof(rows_try[0]); i++) {
+        size_t bytes = (size_t)s_panel_w * rows_try[i] * sizeof(uint16_t);
+        s_rgb_stripe = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+        if(s_rgb_stripe) {
+            s_stripe_h = rows_try[i];
+            FURI_LOG_I(
+                DOOM_TAG, "stripe: %u rows (%u bytes)", (unsigned)s_stripe_h, (unsigned)bytes);
+            return true;
+        }
     }
+    FURI_LOG_E(
+        DOOM_TAG,
+        "stripe alloc failed, largest DMA block %u bytes",
+        (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL));
+    return false;
 }
 
 void doom_flipper_free_stripe(void) {
     if(s_rgb_stripe) {
         free(s_rgb_stripe);
         s_rgb_stripe = NULL;
+        s_stripe_h = 0;
     }
 }

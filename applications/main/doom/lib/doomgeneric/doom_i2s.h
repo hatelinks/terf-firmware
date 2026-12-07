@@ -31,6 +31,9 @@ extern "C" {
  * get exclusive ownership of the controller. Returns true on success. */
 bool doom_i2s_init(void);
 
+/** Set the output volume (0.0 - 1.0), same curve as the system speaker. */
+void doom_i2s_set_volume(float volume);
+
 /** Stop the writer thread and tear down I2S. Unused today because the
  * app reboots on exit; provided for completeness. */
 void doom_i2s_deinit(void);

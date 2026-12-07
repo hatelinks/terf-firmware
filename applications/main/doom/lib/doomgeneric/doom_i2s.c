@@ -33,6 +33,8 @@
 static i2s_chan_handle_t i2s_tx = NULL;
 static FuriThread*       writer_thread = NULL;
 static volatile bool     writer_run = false;
+/* Output gain in Q8 (256 = unity), set from the system speaker volume. */
+static volatile int32_t  out_gain_q8 = 256;
 
 /* Scratch buffers — DMA-capable internal RAM for tx_buf, PSRAM is fine for
  * the intermediate mix accumulator. */
@@ -68,7 +70,7 @@ static int32_t doom_i2s_writer_task(void* ctx) {
         for(size_t i = 0; i < CHUNK_FRAMES; i++) {
             int32_t mix = doom_sfx_next_sample();
             if(music_scratch) mix += music_scratch[i];
-            int16_t s = clip16(mix);
+            int16_t s = clip16((mix * out_gain_q8) >> 8);
             tx_buf[i * 2 + 0] = s;
             tx_buf[i * 2 + 1] = s;
         }
@@ -78,6 +80,13 @@ static int32_t doom_i2s_writer_task(void* ctx) {
     }
 
     return 0;
+}
+
+void doom_i2s_set_volume(float volume) {
+    /* Same cubic curve as furi_hal_speaker, so Doom matches system sounds. */
+    if(volume < 0.0f) volume = 0.0f;
+    if(volume > 1.0f) volume = 1.0f;
+    out_gain_q8 = (int32_t)(volume * volume * volume * 256.0f + 0.5f);
 }
 
 bool doom_i2s_init(void) {

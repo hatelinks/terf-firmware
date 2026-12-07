@@ -79,13 +79,13 @@ The other styles render a 128x64 logical framebuffer that is aspect-fit scaled t
 
 ## Theme
 
-The native screens take their colors from a theme in Bruce's format: three RGB565 values, `priColor` for the selection and accents, `secColor` for lines and the scrollbar, `bgColor` for the background. Text colors are derived from them so any theme stays readable. The default is Bruce's own (`A80F`, `880F`, `0000`). The values are saved in the settings file as `theme_primary`, `theme_secondary` and `theme_background`.
+The native screens take their colors from a theme in Bruce's format: three RGB565 values, `priColor` for the selection and accents, `secColor` for lines and the scrollbar, `bgColor` for the background. Text colors are derived from them so any theme stays readable. The default is the owner's Bruce theme, read from the device backup: `8430`, `4228`, `18A3` (grey on dark slate). The values are saved in the settings file as `theme_primary`, `theme_secondary` and `theme_background`.
 
 **Settings > Interface** has the controls:
 
-- **Theme**: built-in presets (Bruce, Pink, Purple, Blue, Cyan, Green, Yellow, Orange, Red, White, Paper). Any other combination shows as `Custom`.
+- **Theme**: built-in presets (TERF, Bruce, Pink, Purple, Blue, Cyan, Green, Yellow, Orange, Red, White, Paper). Any other combination shows as `Custom`.
 - **Accent**: the primary color in 24 hues; the secondary color follows it.
-- **Background**: Black, Charcoal, Navy, Wine, Forest or White.
+- **Background**: Black, Slate, Charcoal, Navy, Wine, Forest or White.
 - **Theme file**: opens a file and takes its colors. It reads Bruce theme files, `bruce.conf` from a Bruce backup, and `theme.json` inside an asset pack. The browser starts in the active pack's `theme.json` when there is one, otherwise in `/ext/themes`.
 - **System UI**: paints the classic 128x64 screens with the theme. It sets **Sound & Display > UI Background** to the primary color as a custom color and picks black or white for the foreground. That setting can still be changed there.
 

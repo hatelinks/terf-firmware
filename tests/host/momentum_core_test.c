@@ -192,16 +192,18 @@ static void test_unsigned_entries_do_not_wrap(void) {
 static void test_theme_defaults(void) {
     MomentumSettings settings;
     momentum_settings_set_defaults(&settings);
-    assert(settings.theme_primary == 0xA80FU);
-    assert(settings.theme_secondary == 0x880FU);
-    assert(settings.theme_background == 0x0000U);
+    assert(settings.theme_primary == 0x8430U);
+    assert(settings.theme_secondary == 0x4228U);
+    assert(settings.theme_background == 0x18A3U);
 
     settings.theme_primary = 0x12345U;
     momentum_settings_sanitize(&settings);
     assert(settings.theme_primary == 0xFFFFU);
 
+    const TerfTheme terf = {0x8430, 0x4228, 0x18A3};
+    assert(terf_theme_preset_find(&terf) == 0);
     const TerfTheme bruce = {0xA80F, 0x880F, 0x0000};
-    assert(terf_theme_preset_find(&bruce) == 0);
+    assert(terf_theme_preset_find(&bruce) == 1);
 }
 
 static void test_theme_colors(void) {
@@ -216,15 +218,20 @@ static void test_theme_colors(void) {
     }
 
     /* Presets derive their secondary color like the Accent row does. */
-    for(size_t i = 1; i < terf_theme_preset_count; i++) {
+    for(size_t i = 2; i < terf_theme_preset_count; i++) {
         const TerfTheme* theme = &terf_theme_presets[i].theme;
         assert(theme->secondary == terf_theme_secondary_for(theme->primary));
         assert(terf_theme_preset_find(theme) == i);
     }
 
     TerfThemePalette palette;
-    terf_theme_palette(&terf_theme_presets[0].theme, &palette);
+    terf_theme_palette(&terf_theme_presets[1].theme, &palette);
     assert(palette.primary == 0xAD007BU);
+    assert(palette.text_sel == 0xFFFFFFU);
+    assert(palette.text == 0xD9D9D9U);
+
+    /* The default: grey on a dark slate background. */
+    terf_theme_palette(&terf_theme_presets[0].theme, &palette);
     assert(palette.text_sel == 0xFFFFFFU);
     assert(palette.text == 0xD9D9D9U);
 

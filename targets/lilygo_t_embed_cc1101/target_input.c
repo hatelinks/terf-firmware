@@ -15,6 +15,13 @@
  * tembed_gestures.c, which owns all timing rules (see tembed_gestures.h).
  * Key edges also raise an interrupt, which wakes the input task early; while
  * nothing is pending the task sleeps instead of polling every 4 ms.
+ *
+ * Rescue: key events are delivered synchronously to app callbacks, so an app
+ * that blocks in its callback (or starves this task) would freeze every
+ * gesture, power off included. A separate esp_timer watches the raw back
+ * key: held for RESCUE_HOLD_MS while the input task has not finished a poll
+ * for RESCUE_STALL_MS, the chip restarts. A healthy system never gets there,
+ * because the 5 s power-off gesture fires first.
  */
 
 #include "target_input.h"
@@ -28,6 +35,7 @@
 #include <esp_attr.h>
 #include <esp_err.h>
 #include <esp_timer.h>
+#include <esp_system.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 #include <perf_probe.h>
@@ -36,6 +44,11 @@
 
 /* Longest sleep while idle. Edges wake the task immediately. */
 #define INPUT_IDLE_WAIT_MS 50U
+
+/* Rescue watchdog (see file header). */
+#define RESCUE_PERIOD_US 100000U
+#define RESCUE_HOLD_MS   6000U
+#define RESCUE_STALL_MS  2000U
 
 /* Quadrature transition table, indexed by (old_AB << 2 | new_AB):
  * 0 = no movement or invalid (bounce), +1 = CW, -1 = CCW quarter-step. */
@@ -66,6 +79,11 @@ static SemaphoreHandle_t wake_sem;
 static StaticSemaphore_t wake_sem_buf;
 
 static TgState gestures;
+
+/* Time the input task last finished a poll; read by the rescue timer. */
+static volatile uint32_t poll_done_ms;
+static esp_timer_handle_t rescue_timer;
+static uint32_t rescue_back_since;
 static FuriPubSub* gesture_pubsub;
 
 /* Publishing context for the gesture callbacks, valid during a poll. */
@@ -189,6 +207,21 @@ static inline bool key_pressed(gpio_num_t pin) {
     return gpio_get_level(pin) == 0; /* active low */
 }
 
+static void rescue_timer_cb(void* arg) {
+    (void)arg;
+    const uint32_t now = now_ms();
+    if(!key_pressed((gpio_num_t)BOARD_PIN_BUTTON_KEY)) {
+        rescue_back_since = 0;
+        return;
+    }
+    if(!rescue_back_since) rescue_back_since = now ? now : 1;
+    if((now - rescue_back_since) >= RESCUE_HOLD_MS &&
+       (now - poll_done_ms) >= RESCUE_STALL_MS) {
+        /* Logging could block on the same stall; restart straight away. */
+        esp_restart();
+    }
+}
+
 void input_gestures_set_scroll_accel(bool enabled) {
     /* A bool store is atomic on Xtensa; the input task reads it per detent. */
     gestures.accel_enabled = enabled;
@@ -219,6 +252,17 @@ void target_input_init(void) {
     input_isr_add((gpio_num_t)BOARD_PIN_ENCODER_BTN, key_isr);
     input_isr_add((gpio_num_t)BOARD_PIN_BUTTON_KEY, key_isr);
 
+    poll_done_ms = now_ms();
+    const esp_timer_create_args_t rescue_args = {
+        .callback = rescue_timer_cb,
+        .name = "input_rescue",
+    };
+    if(esp_timer_create(&rescue_args, &rescue_timer) == ESP_OK) {
+        esp_timer_start_periodic(rescue_timer, RESCUE_PERIOD_US);
+    } else {
+        FURI_LOG_E(TAG, "Rescue timer failed");
+    }
+
     FURI_LOG_I(TAG, "Wheel + keys input initialized (interrupt driven)");
 }
 
@@ -245,6 +289,8 @@ void target_input_poll(FuriPubSub* pubsub, uint32_t* sequence_counter) {
         now_ms(),
         key_pressed((gpio_num_t)BOARD_PIN_BUTTON_KEY),
         key_pressed((gpio_num_t)BOARD_PIN_ENCODER_BTN));
+
+    poll_done_ms = now_ms();
 
     if(encoder.dropped) {
         FURI_LOG_W(TAG, "Encoder ring overflow, %lu steps dropped", (unsigned long)encoder.dropped);

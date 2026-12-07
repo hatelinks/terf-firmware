@@ -2,7 +2,9 @@
  * @file input_gestures_srv.c
  * Performs system gestures reported by the input driver and draws their hints.
  *
- *   Home ........ sends Back until no app, menu or app browser is open
+ *   Home ........ sends Back until no app, menu or app browser is open;
+ *                 if an app still refuses to close, a second Home within a
+ *                 few seconds restarts the device to the desktop
  *   Lock/Unlock . the driver already blocks input; this only shows a notice
  *   Screenshot .. last frame (without the hint) -> BMP files in /ext/screenshots
  *   Power off ... power service shutdown
@@ -12,6 +14,7 @@
 
 #include <furi.h>
 #include <furi_hal_rtc.h>
+#include <furi_hal_power.h>
 #include <gui/gui.h>
 #include <input/input.h>
 #include <input/input_gestures.h>
@@ -30,6 +33,8 @@
 #define LOOP_TIMEOUT_MS      100U
 #define HOME_MAX_BACKS       12U
 #define HOME_BACK_SPACING_MS 80U
+#define HOME_SETTLE_MS       500U
+#define HOME_CONFIRM_MS      6000U
 
 #define FRAME_W 128U
 #define FRAME_H 64U
@@ -50,6 +55,9 @@ typedef struct {
     volatile bool browser_open;
 
     bool scroll_accel;
+
+    /* tick of the last Home that left an app open, 0 = none */
+    uint32_t home_stuck_at;
 } InputGestures;
 
 /* ---- overlay ------------------------------------------------------------- */
@@ -105,12 +113,16 @@ static void overlay_draw(Canvas* canvas, void* context) {
     furi_mutex_release(app->mutex);
 }
 
-static void set_notice(InputGestures* app, const char* text) {
+static void set_notice_for(InputGestures* app, const char* text, uint32_t ms) {
     furi_mutex_acquire(app->mutex, FuriWaitForever);
     app->notice = text;
-    app->notice_until = furi_get_tick() + furi_ms_to_ticks(NOTICE_MS);
+    app->notice_until = furi_get_tick() + furi_ms_to_ticks(ms);
     furi_mutex_release(app->mutex);
     gui_request_redraw(app->gui);
+}
+
+static void set_notice(InputGestures* app, const char* text) {
+    set_notice_for(app, text, NOTICE_MS);
 }
 
 static void expire_notice(InputGestures* app) {
@@ -141,18 +153,42 @@ static void inject_back(FuriPubSub* input, uint32_t sequence) {
 }
 
 /* Flipper apps cannot be closed from outside, so "home" walks back the way a
- * user would: Back until the loader reports nothing open, capped so an app
- * that ignores Back cannot trap the loop. */
+ * user would: Back until the loader reports nothing open. An app that still
+ * holds the loader after that ignores Back. The only exit no app can block is
+ * a restart, which lands on the desktop; it needs a second Home so that an
+ * app showing an exit prompt is not restarted by one stray double tap. */
 static void go_home(InputGestures* app) {
     Loader* loader = furi_record_open(RECORD_LOADER);
+    const uint32_t now = furi_get_tick();
+    const bool confirmed = app->home_stuck_at &&
+                           (now - app->home_stuck_at) < furi_ms_to_ticks(HOME_CONFIRM_MS) &&
+                           loader_is_locked(loader);
+    if(confirmed) {
+        furi_record_close(RECORD_LOADER);
+        FURI_LOG_W(TAG, "App ignores Back, restarting to the desktop");
+        set_notice(app, "Restarting...");
+        furi_delay_ms(400);
+        furi_hal_power_reset();
+    }
+
     FuriPubSub* input = furi_record_open(RECORD_INPUT_EVENTS);
     for(uint32_t i = 0; i < HOME_MAX_BACKS; i++) {
         if(!loader_is_locked(loader) && !app->menu_open && !app->browser_open) break;
         inject_back(input, 0x3FFF0000u + i);
         furi_delay_ms(HOME_BACK_SPACING_MS);
     }
+    furi_delay_ms(HOME_SETTLE_MS);
+    const bool stuck = loader_is_locked(loader);
     furi_record_close(RECORD_INPUT_EVENTS);
     furi_record_close(RECORD_LOADER);
+
+    if(stuck) {
+        app->home_stuck_at = furi_get_tick();
+        if(!app->home_stuck_at) app->home_stuck_at = 1;
+        set_notice_for(app, "Stuck? Back x2 = restart", HOME_CONFIRM_MS);
+    } else {
+        app->home_stuck_at = 0;
+    }
 }
 
 static void put_le16(uint8_t* p, uint16_t v) {

@@ -18,7 +18,7 @@
  *   back hold 0.5-5 s ......... Back Long, sent on RELEASE (release rule)
  *   back hold 5 s ............. power off (countdown hint from 1.5 s)
  *   back x2 ................... Home (the first click already went Back)
- *   back x3 ................... lock / unlock buttons
+ *   back x3 ................... lock / unlock buttons (only if triple_tap_lock)
  *   back hold + wheel click ... screenshot
  */
 
@@ -86,6 +86,7 @@ typedef struct {
     uint32_t poweroff_ms; /* power off */
     uint32_t double_tap_ms; /* 2nd back release within this of the 1st */
     uint32_t triple_tap_ms; /* 3rd back release within this of the 1st */
+    bool triple_tap_lock; /* back x3 locks the buttons; off: x3 is just Home */
     uint32_t accel_window_ms; /* detents closer than this build a streak */
     uint8_t accel_x2_streak;
     uint32_t accel_x4_window_ms;

@@ -38,6 +38,7 @@ static void tamagotchi_p1_draw_callback(Canvas* const canvas, void* cb_ctx) {
 
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_str(canvas, 20, 43, "tama_p1/rom.bin");
+        canvas_draw_str(canvas, 34, 58, "Back: exit");
     } else if(g_ctx->halted) {
         canvas_set_font(canvas, FontPrimary);
         canvas_draw_str(canvas, 42, 29, "HALTED");
@@ -142,7 +143,8 @@ static void tamagotchi_p1_input_callback(InputEvent* input_event, void* context)
     furi_assert(event_queue);
 
     TamaEvent event = {.type = EventTypeInput, .input = *input_event};
-    furi_message_queue_put(event_queue, &event, FuriWaitForever);
+    /* Runs on the input thread: never block it. */
+    furi_message_queue_put(event_queue, &event, 0);
 }
 
 static void tamagotchi_p1_update_timer_callback(void* context) {
@@ -539,7 +541,9 @@ int32_t tamagotchi_p1_app(void* p) {
                     }
                 }
 
-                if(event.input.key == InputKeyBack && event.input.type == InputTypeLong) {
+                /* Back is not a Tamagotchi button, so any Back exits. */
+                if(event.input.key == InputKeyBack &&
+                   (event.input.type == InputTypeShort || event.input.type == InputTypeLong)) {
                     furi_timer_stop(timer);
                     running = false;
                 }

@@ -22,7 +22,7 @@
 #include <driver/i2c.h>
 #include <driver/gpio.h>
 
-#define TAG "FuriHalTouch"
+#define TAG "HalTouch"
 
 /* Hardware configuration from board header */
 #define TOUCH_I2C_ADDR     BOARD_TOUCH_I2C_ADDR

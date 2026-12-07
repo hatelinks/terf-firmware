@@ -7,6 +7,7 @@
  */
 
 #include "ble_serial.h"
+#include <toolbox/fw_version.h>
 
 #include <inttypes.h>
 #include <stdlib.h>
@@ -69,7 +70,7 @@ static const ble_uuid16_t cts_characteristic_uuid = BLE_UUID16_INIT(0x2a2b);
 
 static const char dis_manufacturer[] = "TERF";
 static const char dis_hw_revision[] = "ESP32-S3 1.0";
-static const char dis_sw_revision[] = "1.4.3";
+static const char dis_sw_revision[] = FURI_ESP32_VERSION;
 static const char dis_api_version[] =
     BLE_SERIAL_STR(PROTOBUF_MAJOR_VERSION) "." BLE_SERIAL_STR(PROTOBUF_MINOR_VERSION);
 static const uint8_t bas_battery_level = 100;

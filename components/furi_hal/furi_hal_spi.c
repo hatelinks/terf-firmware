@@ -17,7 +17,7 @@
 #define BOARD_CC1101_SPI_SHARED 0
 #endif
 
-static const char* TAG = "FuriHalSpi";
+static const char* TAG = "HalSpi";
 static const uint16_t FURI_HAL_SPI_PIN_UNMAPPED = UINT16_MAX;
 static const uint32_t FURI_HAL_SPI_BITBANG_DELAY_US = 1;
 /* Upper bound for the CC1101 crystal to start after CSn goes low (datasheet

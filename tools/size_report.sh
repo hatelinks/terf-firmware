@@ -7,7 +7,7 @@ set -euo pipefail
 BUILD_DIR="${1:?build dir}"
 PARTS="${2:-partitions.csv}"
 
-BIN="${BUILD_DIR}/furi_esp32.bin"
+BIN="${BUILD_DIR}/terf.bin"
 bin_size=$(stat -c %s "${BIN}")
 app_size_hex=$(awk -F, '$1 ~ /^factory/ {gsub(/ /,"",$5); print $5}' "${PARTS}")
 app_size=$((app_size_hex))
@@ -17,12 +17,12 @@ echo "## Firmware size"
 echo
 echo "| Item | Bytes |"
 echo "|---|---:|"
-echo "| furi_esp32.bin | ${bin_size} |"
+echo "| terf.bin | ${bin_size} |"
 echo "| factory partition | ${app_size} |"
 echo "| used | ${used_pct}% |"
 echo "| free | $((app_size - bin_size)) |"
 echo
-MAP="${BUILD_DIR}/furi_esp32.map"
+MAP="${BUILD_DIR}/terf.map"
 PY="${PYTHON:-python}"
 
 echo "### Memory (esp_idf_size)"

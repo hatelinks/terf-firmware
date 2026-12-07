@@ -4,7 +4,7 @@
 #include <storage/storage.h>
 #include <esp_attr.h>
 
-#define TAG "Dolphin"
+#define TAG "Level"
 
 #define DOLPHIN_LOCK_EVENT_FLAG (0x1)
 #define EVENT_QUEUE_SIZE        (8)

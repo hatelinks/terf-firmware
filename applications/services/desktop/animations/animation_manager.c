@@ -699,7 +699,7 @@ void animation_manager_load_and_continue_animation(AnimationManager* animation_m
                     furi_string_get_cstr(animation_manager->freezed_animation_name));
             }
         } else if(!blocked && settings_changed) {
-            FURI_LOG_I(TAG, "Momentum animation settings changed; selecting a fresh idle");
+            FURI_LOG_I(TAG, "Animation settings changed; selecting a fresh idle");
         }
     } else {
         /* Unknown state is an error. But not in release version.*/

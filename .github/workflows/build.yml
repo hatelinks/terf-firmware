@@ -68,7 +68,7 @@ jobs:
           OUT=dist
           rm -rf "$OUT"
           mkdir -p "$OUT/bootloader" "$OUT/partition_table"
-          cp "$BUILD_DIR/furi_esp32.bin" "$BUILD_DIR/furi_esp32.elf" "$BUILD_DIR/furi_esp32.map" "$OUT/"
+          cp "$BUILD_DIR/terf.bin" "$BUILD_DIR/terf.elf" "$BUILD_DIR/terf.map" "$OUT/"
           cp "$BUILD_DIR/bootloader/bootloader.bin" "$OUT/bootloader/"
           cp "$BUILD_DIR/partition_table/partition-table.bin" "$OUT/partition_table/"
           cp "$BUILD_DIR/flash_args" "$OUT/flash_args.txt"
@@ -80,7 +80,7 @@ jobs:
             --flash_mode dio --flash_freq 80m --flash_size 16MB \
             0x0 "$OUT/bootloader/bootloader.bin" \
             0x8000 "$OUT/partition_table/partition-table.bin" \
-            0x10000 "$OUT/furi_esp32.bin"
+            0x10000 "$OUT/terf.bin"
           sed -e "s/__BOARD_NAME__/lilygo_t_embed_cc1101/g" -e "s/__CHIP__/esp32s3/g" -e "s/__FLASH_SIZE__/16MB/g" \
             tools/flash_linux.sh > "$OUT/flash_linux.sh"
           chmod +x "$OUT/flash_linux.sh"
@@ -124,8 +124,8 @@ jobs:
             terf-firmware-${{ github.ref_name }}.zip
             dist/*-merged.bin
             dist/terf-sdcard-*.zip
-            dist/furi_esp32.bin
-            dist/furi_esp32.elf
+            dist/terf.bin
+            dist/terf.elf
             dist/SHA256SUMS
           generate_release_notes: true
 

@@ -34,7 +34,7 @@
 #include <string.h>
 #include <strings.h>
 
-#define TAG "MomentumSettingsApp"
+#define TAG "TerfSettingsApp"
 #define MOMENTUM_MAX_SELECTABLE_PACKS 254U
 #define MOMENTUM_DIRECTORY_NAME_SIZE  256U
 #define MOMENTUM_MAX_USER_FREQS       24U
@@ -627,7 +627,7 @@ static void momentum_settings_list_enter(void* context, uint32_t index) {
                 app->reboot_for_intro = true;
                 view_dispatcher_stop(app->view_dispatcher);
             } else {
-                FURI_LOG_E(TAG, "could not stage the Momentum intro");
+                FURI_LOG_E(TAG, "could not stage the intro");
             }
         } else if(index == 1U) {
             text_input_set_header_text(app->text_input, "Device Name (empty = default)");

@@ -20,7 +20,7 @@
 #include <furi.h>
 #include <board.h>
 
-#define TAG "FuriHalNfc"
+#define TAG "HalNfc"
 
 #if BOARD_HAS_NFC
 

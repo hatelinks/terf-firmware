@@ -14,7 +14,7 @@ CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions.csv"
 CONFIG_PARTITION_TABLE_FILENAME="partitions.csv"
 
 # Crash dumps go to the coredump partition in ELF format. Decode them with the
-# matching furi_esp32.elf from CI: idf.py coredump-info (or esp-coredump).
+# matching terf.elf from CI: idf.py coredump-info (or esp-coredump).
 CONFIG_ESP_COREDUMP_ENABLE_TO_FLASH=y
 CONFIG_ESP_COREDUMP_DATA_FORMAT_ELF=y
 CONFIG_ESP_COREDUMP_CHECKSUM_SHA256=y

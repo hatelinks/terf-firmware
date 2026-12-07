@@ -41,7 +41,7 @@ bool ble_keyboard_start(BleSpamApp* app) {
     app->keyboard_hid->set_state_callback(
         app->keyboard_hid_instance, ble_keyboard_connection_callback, app);
     furi_hal_bt_start_advertising();
-    FURI_LOG_I(TAG, "BLE HID profile started as Momentum BLE Remote");
+    FURI_LOG_I(TAG, "BLE HID profile started as TERF BLE Remote");
     return true;
 }
 

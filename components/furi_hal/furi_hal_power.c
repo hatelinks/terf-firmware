@@ -29,7 +29,7 @@
 
 #include "furi_hal_resources.h"
 
-#define TAG "FuriHalPower"
+#define TAG "HalPower"
 
 #define FURI_HAL_POWER_USB_PRESENT_THRESHOLD_V  (4.6f)
 #define FURI_HAL_POWER_LOW_BATTERY_THRESHOLD_V  (3.35f)

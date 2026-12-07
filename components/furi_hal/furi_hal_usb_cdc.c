@@ -82,7 +82,7 @@ uint8_t furi_hal_cdc_get_ctrl_line_state(uint8_t if_num) {
 
 #if FURI_HAL_CDC_HAVE_TINYUSB
 
-#define TAG "FuriHalCdc"
+#define TAG "HalCdc"
 
 /* The composite descriptor exposes a single CDC interface, wired to esp_tinyusb
  * logical port TINYUSB_CDC_ACM_0. furi if_num 0 maps to it 1:1. */

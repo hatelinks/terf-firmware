@@ -34,7 +34,7 @@
 #define QFLIPPER_HAVE_COMPOSITE 0
 #endif
 
-#define TAG "qFlipperBridge"
+#define TAG "DesktopBridge"
 
 #define USB_RPC_CDC_ITF       0
 /* Larger drain chunks shorten the race window between the avail-check and

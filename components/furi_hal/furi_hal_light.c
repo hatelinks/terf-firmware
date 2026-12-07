@@ -30,7 +30,7 @@
 #define BACKLIGHT_LEDC_FREQ     5000
 #define BACKLIGHT_LEDC_DUTY_RES LEDC_TIMER_8_BIT
 
-static const char* TAG = "FuriHalLight";
+static const char* TAG = "HalLight";
 
 #ifdef BOARD_PIN_WS2812_DATA
 static led_strip_handle_t led_strip = NULL;

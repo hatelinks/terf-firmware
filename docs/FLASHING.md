@@ -70,7 +70,7 @@ esptool --chip esp32s3 --port PORT --baud 921600 write_flash \
   --flash_mode dio --flash_freq 80m --flash_size 16MB \
   0x0 bootloader/bootloader.bin \
   0x8000 partition_table/partition-table.bin \
-  0x10000 furi_esp32.bin
+  0x10000 terf.bin
 ```
 
 `flash_linux.sh` and `flash_windows.bat` in the package do the same.
@@ -92,12 +92,12 @@ Press RST, then put the original SD card contents back.
 ## Crash dumps
 
 After a crash the firmware stores a dump in the `coredump` partition. Read it with the
-`furi_esp32.elf` of the exact same build:
+`terf.elf` of the exact same build:
 
 ```sh
 idf.py -B build_t_embed coredump-info -p PORT
 # or without a build tree:
-esp-coredump --chip esp32s3 -p PORT info_corefile furi_esp32.elf
+esp-coredump --chip esp32s3 -p PORT info_corefile terf.elf
 ```
 
 ## Troubleshooting

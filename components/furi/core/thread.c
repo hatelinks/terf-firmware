@@ -35,7 +35,7 @@ _Static_assert(
     "Furi TLS slot is outside CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS");
 
 
-#define TAG "FuriThread"
+#define TAG "Thread"
 
 #define THREAD_NOTIFY_INDEX (1) // Index 0 is used for stream buffers
 

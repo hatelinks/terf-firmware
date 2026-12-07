@@ -17,7 +17,7 @@
 #include "boards/board.h"
 #include <furi.h>
 
-#define TAG "FuriHalSpeaker"
+#define TAG "HalSpeaker"
 
 #if BOARD_HAS_SPEAKER
 

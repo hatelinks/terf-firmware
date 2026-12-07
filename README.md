@@ -79,11 +79,11 @@ pip install Pillow
 ./build.sh -p /dev/cu.usbmodem101  # build and flash
 ```
 
-Every push and pull request is built by GitHub Actions. The artifact contains `furi_esp32.bin`,
-`furi_esp32.elf`, `furi_esp32.map`, the bootloader, the partition table, a merged image for
+Every push and pull request is built by GitHub Actions. The artifact contains `terf.bin`,
+`terf.elf`, `terf.map`, the bootloader, the partition table, a merged image for
 `0x0` and a size report. Tags `vX.Y.Z` publish a GitHub Release and update the web flasher.
 
-To read a crash dump, use the `furi_esp32.elf` from the same build as the firmware on the device:
+To read a crash dump, use the `terf.elf` from the same build as the firmware on the device:
 
 ```sh
 idf.py -B build_t_embed coredump-info -p /dev/cu.usbmodem101

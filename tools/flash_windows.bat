@@ -76,7 +76,7 @@ exit /b 1
 :: ---- verify binaries -------------------------------------------------------
 set "BOOTLOADER=%DIR%\bootloader\bootloader.bin"
 set "PARTITIONS=%DIR%\partition_table\partition-table.bin"
-set "FIRMWARE=%DIR%\furi_esp32.bin"
+set "FIRMWARE=%DIR%\terf.bin"
 
 if not exist "%BOOTLOADER%" (
     echo [ERROR] Missing bootloader:       %BOOTLOADER%

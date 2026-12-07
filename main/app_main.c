@@ -136,7 +136,7 @@ void app_main(void) {
     perf_init(NULL);
     perf_mark("app_main");
     perf_start_periodic_log();
-    ESP_LOGI(TAG, "Starting Furi Core on ESP32...");
+    ESP_LOGI(TAG, "Starting TERF core");
 
     // ESP-IDF: Scheduler is already running!
     furi_init();

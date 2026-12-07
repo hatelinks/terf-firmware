@@ -29,7 +29,10 @@
 
 #define NOTIFICATION_SETTINGS_PATH    INT_PATH(".notification.settings")
 #define NOTIFICATION_SETTINGS_MAGIC   0x42
-#define NOTIFICATION_SETTINGS_VERSION 0x0C /* 0x0C: added display_sleep_delay_ms */
+#define NOTIFICATION_SETTINGS_VERSION 0x0D /* 0x0D: idle delays reset to defaults */
+/* Same layout as 0x0D. Loaded once to keep everything except the idle delays,
+ * which older builds could leave shorter than the defaults. */
+#define NOTIFICATION_SETTINGS_VERSION_0C 0x0C
 
 typedef enum {
     NotificationLayerMessage,
@@ -433,6 +436,25 @@ static bool notification_load_settings(NotificationApp* app) {
         sizeof(NotificationSettings),
         NOTIFICATION_SETTINGS_MAGIC,
         NOTIFICATION_SETTINGS_VERSION);
+    if(!ok) {
+        ok = saved_struct_load(
+            NOTIFICATION_SETTINGS_PATH,
+            &tmp,
+            sizeof(NotificationSettings),
+            NOTIFICATION_SETTINGS_MAGIC,
+            NOTIFICATION_SETTINGS_VERSION_0C);
+        if(ok) {
+            tmp.display_off_delay_ms = NOTIFICATION_IDLE_DIM_DELAY_MS;
+            tmp.display_sleep_delay_ms = NOTIFICATION_IDLE_SLEEP_DELAY_MS;
+            saved_struct_save(
+                NOTIFICATION_SETTINGS_PATH,
+                &tmp,
+                sizeof(NotificationSettings),
+                NOTIFICATION_SETTINGS_MAGIC,
+                NOTIFICATION_SETTINGS_VERSION);
+            FURI_LOG_I(TAG, "Idle delays reset to defaults");
+        }
+    }
     if(ok) {
         app->settings = tmp;
         FURI_LOG_I(
@@ -908,7 +930,7 @@ static NotificationApp* notification_app_alloc(void) {
         furi_timer_alloc(notification_ui_spectrum_tick, FuriTimerTypePeriodic, app);
 
     app->settings.display_brightness = 1.0f;
-    app->settings.display_off_delay_ms = 30000;
+    app->settings.display_off_delay_ms = NOTIFICATION_IDLE_DIM_DELAY_MS;
     app->settings.speaker_volume = 1.0f;
     app->settings.vibro_on = true;
     app->settings.night_shift = 1.0f;

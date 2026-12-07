@@ -14,7 +14,7 @@
 
 #define WLAN_WEBFS_SSID_MAX     32
 #define WLAN_WEBFS_PW_MAX       63
-#define WLAN_WEBFS_DEFAULT_SSID "Flipper32"
+#define WLAN_WEBFS_DEFAULT_SSID "TERF"
 #define WLAN_WEBFS_DEFAULT_PW   "esp32ftw"
 
 /* Dedicated-AP SSID/password persistence (/ext/webfs/config.txt). Missing file

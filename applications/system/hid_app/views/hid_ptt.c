@@ -642,7 +642,7 @@ static void hid_ptt_menu_callback(
             furi_string_cat_printf(
                 msg,
                 "%sGeneral:\n"
-                "To operate properly flipper microphone "
+                "To operate properly TERF microphone "
                 "status must be in sync with your computer.\n"
                 "Hold > to change mic status.\n"
                 "Hold < to open this help.\n"

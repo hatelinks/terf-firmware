@@ -32,7 +32,7 @@ int32_t about_app(void* p) {
         AlignCenter,
         AlignTop,
         FontPrimary,
-        "Flipper Zero\nESP32 Port");
+        "TERF\nT-Embed CC1101");
 
     widget_add_string_multiline_element(
         app->widget,

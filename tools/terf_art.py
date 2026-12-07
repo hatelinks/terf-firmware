@@ -43,7 +43,11 @@ INK = 0
 PAPER = 1
 
 # name: keep = rectangles (x, y, w, h) copied from the current picture,
-#       mark = (x, y, size), badge = (kind, x, y, size), dark = white on black
+#       base = start from the whole current picture instead of a blank one,
+#       clear = rectangles (x, y, w, h, "ink" or "paper") painted over it,
+#       text = (x, y, string) in a 5x5 capital font,
+#       mark = (x, y, size), mark_ink = "paper" for a light mark,
+#       badge = (kind, x, y, size), dark = white on black
 SCENES = {
     "DolphinDone_80x58": {"mark": (6, 5, 48), "badge": ("check", 60, 12, 16)},
     "DolphinMafia_119x62": {"mark": (34, 4, 54), "badge": ("check", 94, 8, 16)},
@@ -79,6 +83,40 @@ SCENES = {
     "DolphinCommon_56x48": {"mark": (6, 2, 44)},
     "DolphinNice_96x59": {"mark": (24, 4, 50), "badge": ("check", 78, 10, 16)},
     "dolphin_71x25": {"mark": (2, 1, 23), "badge": ("check", 30, 6, 12)},
+    # Logos of Momentum and qFlipper.
+    "Momentum_14": {"mark": (0, 0, 14)},
+    "CC_Momentum_16x16": {"mark": (1, 1, 14)},
+    "CC_Qflipper_16x16": {"mark": (1, 1, 14)},
+    # Device screens that showed the old character.
+    "InfraredLearnShort_128x31": {
+        "base": True,
+        "clear": [(79, 6, 26, 14, "paper")],
+        "mark": (85, 6, 14),
+    },
+    "ActiveConnection_50x64": {
+        "base": True,
+        "clear": [(14, 50, 15, 8, "paper")],
+        "mark": (17, 50, 8),
+    },
+    "Unplug_bg_top_128x14": {
+        "base": True,
+        "clear": [(100, 4, 22, 10, "ink")],
+        "mark": (106, 4, 10),
+        "mark_ink": "paper",
+    },
+    # The name on the passport frame.
+    "passport_128x64": {
+        "base": True,
+        "clear": [(13, 53, 26, 7, "paper")],
+        "text": (14, 54, "TERF"),
+    },
+}
+
+FONT_5X5 = {
+    "T": ["#####", "..#..", "..#..", "..#..", "..#.."],
+    "E": ["#####", "#....", "####.", "#....", "#####"],
+    "R": ["####.", "#...#", "####.", "#..#.", "#...#"],
+    "F": ["#####", "#....", "####.", "#....", "#...."],
 }
 
 # PNG files with the old character, relative to the repository root.
@@ -154,7 +192,10 @@ def compose(original, spec, mark):
     w, h = original.size
     dark = spec.get("dark", False)
     ink = PAPER if dark else INK
-    out = Image.new("1", (w, h), INK if dark else PAPER)
+    if spec.get("base"):
+        out = original.copy()
+    else:
+        out = Image.new("1", (w, h), INK if dark else PAPER)
     draw = ImageDraw.Draw(out)
     if dark:
         draw.rounded_rectangle([0, 0, w - 1, h - 1], radius=4, fill=INK)
@@ -166,8 +207,19 @@ def compose(original, spec, mark):
         band = original.crop((tx, ty, tx + tw, ty + th))
         for x in range(tx + tw, w, tw):
             out.paste(band, (x, ty))
-    mx, my, ms = spec["mark"]
-    out.paste(ink, (mx, my, mx + ms, my + ms), scaled_mark(mark, ms))
+    for x, y, rw, rh, fill in spec.get("clear", []):
+        draw.rectangle([x, y, x + rw - 1, y + rh - 1], fill=INK if fill == "ink" else PAPER)
+    if "text" in spec:
+        tx, ty, text = spec["text"]
+        for i, ch in enumerate(text):
+            for row, line in enumerate(FONT_5X5[ch]):
+                for col, cell in enumerate(line):
+                    if cell == "#":
+                        draw.point((tx + i * 6 + col, ty + row), fill=ink)
+    if "mark" in spec:
+        mx, my, ms = spec["mark"]
+        mark_ink = PAPER if spec.get("mark_ink") == "paper" else ink
+        out.paste(mark_ink, (mx, my, mx + ms, my + ms), scaled_mark(mark, ms))
     if "badge" in spec:
         kind, bx, by, bs = spec["badge"]
         draw_badge(draw, kind, bx, by, bs, ink)

@@ -20,7 +20,7 @@ static const char* const hold_ok_action_text[DesktopHoldOkActionCount] = {
 
 static const char* const control_center_style_text[DesktopControlCenterStyleCount] = {
     "T-Embed",
-    "Momentum",
+    "TERF",
 };
 
 static void shortcut_settings_control_center_style_changed(VariableItem* item) {

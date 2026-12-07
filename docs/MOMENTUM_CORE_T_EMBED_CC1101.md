@@ -5,7 +5,7 @@ This port milestone targets only the LilyGO T-Embed CC1101 (`lilygo_t_embed_cc11
 ## Included in the core milestone
 
 - Momentum-compatible persisted settings for animation pack, speed, cycle timing, unlock filtering, and future menu style selection.
-- A T-Embed rotary-native **Momentum Settings** app for animation pack, speed, cycle timing, and unlock filtering.
+- A T-Embed rotary-native **TERF Settings** app (the Momentum settings app, renamed) for animation pack, speed, cycle timing, and unlock filtering.
 - Settings load after the storage service is ready and before the desktop service starts.
 - Animation lookup in `/ext/asset_packs/<pack>/Anims`; a missing pack manifest falls back to `/ext/dolphin`, while malformed pack data falls back to the compiled safe animation.
 - External animation speed control, cycle override/off mode, unlock filtering, and no-immediate-repeat selection.
@@ -34,7 +34,7 @@ The firmware reads `MOMENTUM_SETTINGS_PATH`, which is `/int/.momentum_settings.t
 Example:
 
 ```text
-asset_pack: Momentum
+asset_pack: WatchDogs
 anim_speed: 100
 cycle_anims: 0
 unlock_anims: false
@@ -47,17 +47,17 @@ menu_style: 0
 - `unlock_anims`: `true` bypasses mood and level filtering.
 - `menu_style`: Momentum-compatible numeric value `0` through `8`; currently reserved for the next UI milestone.
 
-For `asset_pack: Momentum`, the animation manifest must be at:
+For `asset_pack: <pack>`, the animation manifest must be at:
 
 ```text
-/ext/asset_packs/Momentum/Anims/manifest.txt
+/ext/asset_packs/<pack>/Anims/manifest.txt
 ```
 
 Each named animation keeps the standard `meta.txt` and `frame_N.bm` layout below that `Anims` directory. Pack icons and fonts are deliberately not enabled in this milestone.
 
 ## Main menu styles
 
-All nine Momentum styles are available under **Momentum > Interface > Menu Style**: `List`, `Wii`, `DSi`, `PS4`, `Vertical`, `C64`, `Compact`, `MNTM`, and `CoverFlow`. The change applies as soon as you leave the app; no reboot is required.
+All nine Momentum styles are available under **TERF > Interface > Menu Style**: `List`, `Wii`, `DSi`, `PS4`, `Vertical`, `C64`, `Compact`, `Dashboard` (Momentum's `MNTM`), and `CoverFlow`. The change applies as soon as you leave the app; no reboot is required.
 
 Navigation on the T-Embed's rotary encoder:
 
@@ -73,7 +73,7 @@ The default is `List`. On the main menu it is drawn on the native 320x170 canvas
 
 `Vertical` rotates the canvas and honours the left-handed setting (`FuriHalRtcFlagHandOrient`), which swaps its left and right.
 
-The `PS4` style shows the mascot level, read through the public `dolphin_stats()` API rather than upstream's reach into `dolphin->state->data.icounter`. The `MNTM` style shows the device name, clock, battery percentage, charge state and 5 V OTG state.
+The `PS4` style shows the mascot level, read through the public `dolphin_stats()` API rather than upstream's reach into `dolphin->state->data.icounter`. The `Dashboard` style shows the device name, clock, battery percentage, charge state and 5 V OTG state.
 
 The other styles render a 128x64 logical framebuffer that is aspect-fit scaled to the 320x170 LCD, so they keep Momentum's pixel-exact layout rather than being re-laid out for the wider panel.
 
@@ -138,6 +138,8 @@ That is the file this port's existing `namechanger` startup service already read
 Changing the name applies immediately via `furi_hal_version_set_name()`, which copies the string into furi_hal's own buffer. Nothing frees the previous name: on this port it can point at that static buffer rather than the heap, and freeing it aborts.
 
 ## Asset packs
+
+The SD package ships the WatchDogs pack. The Momentum pack is not included: its pictures are the Flipper mascot and the Momentum logo.
 
 A pack lives at `/ext/asset_packs/<pack>` and may replace animations, icons and fonts. Select one under **Momentum > Interface > Graphics > Asset Pack**; changing it frees the old pack and loads the new one without a reboot.
 
@@ -236,7 +238,7 @@ The script is fixed to ESP32-S3, 16 MB flash, and `lilygo_t_embed_cc1101`; it do
 
 1. Boot once without an SD card and confirm the desktop uses its compiled animation without a reset or watchdog.
 2. Boot with a valid `/ext/dolphin` set and confirm rotary up/down, held-encoder left/right, OK, and Back still work.
-3. Open **Settings > Momentum Settings**, select an asset pack, and confirm its animation is used immediately after Back; rename the manifest and confirm automatic fallback.
+3. Open **Settings > TERF Settings**, select an asset pack, and confirm its animation is used immediately after Back; rename the manifest and confirm automatic fallback.
 4. Test animation speeds `25`, `100`, and `300` with a known 4 FPS animation; expected rates are 1, 4, and 12 FPS.
 5. Change cycle timing from `24 H` to `15 S` and confirm the first post-settings cycle uses 15 seconds; then select `OFF` and confirm cycling stops.
 6. Use a manifest whose usable weights are all zero and confirm there is no divide-by-zero reset.

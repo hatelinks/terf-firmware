@@ -245,7 +245,7 @@ static const char* const momentum_menu_style_text[MenuStyleCount] = {
     "Vertical",
     "C64",
     "Compact",
-    "MNTM",
+    "Dashboard",
     "CoverFlow",
 };
 
@@ -1451,7 +1451,7 @@ static void momentum_settings_show_page(
     uint8_t value_index;
 
     if(page == MomentumSettingsPageRoot) {
-        variable_item_list_set_header(app->variable_item_list, "Momentum Settings");
+        variable_item_list_set_header(app->variable_item_list, "TERF Settings");
         variable_item_list_add(app->variable_item_list, "Interface", 1, NULL, app);
         variable_item_list_add(app->variable_item_list, "Protocols", 1, NULL, app);
         variable_item_list_add(app->variable_item_list, "Misc", 1, NULL, app);
@@ -1896,7 +1896,7 @@ static void momentum_settings_show_page(
          * check would block the feature it was written to guard. The SD card is
          * still required, because staging writes the slideshow to it. */
         item = variable_item_list_add(
-            app->variable_item_list, "Show Momentum Intro", 1, NULL, app);
+            app->variable_item_list, "Show Intro", 1, NULL, app);
         if(!app->sd_ready) {
             variable_item_set_locked(item, true, "SD card required");
         }

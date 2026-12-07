@@ -1,6 +1,6 @@
 App(
     appid="momentum_app",
-    name="Momentum",
+    name="TERF",
     apptype=FlipperAppType.MENUEXTERNAL,
     entry_point="momentum_app",
     requires=[

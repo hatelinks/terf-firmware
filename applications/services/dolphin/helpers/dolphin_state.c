@@ -83,7 +83,7 @@ static bool dolphin_state_load_v1(DolphinState* dolphin_state) {
 
     FURI_LOG_I(
         TAG,
-        "Migrated state to the Momentum XP scale: %lu XP is now level %u",
+        "Migrated state to the new XP scale: %lu XP is now level %u",
         (unsigned long)dolphin_state->data.icounter,
         dolphin_get_level(dolphin_state->data.icounter));
 

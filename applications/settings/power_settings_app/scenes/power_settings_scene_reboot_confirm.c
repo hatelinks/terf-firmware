@@ -23,7 +23,7 @@ void power_settings_scene_reboot_confirm_on_enter(void* context) {
             AlignCenter,
             AlignTop);
     } else if(reboot_type == RebootTypeNormal) {
-        dialog_ex_set_header(dialog, "Reboot Flipper?", 64, 0, AlignCenter, AlignTop);
+        dialog_ex_set_header(dialog, "Reboot TERF?", 64, 0, AlignCenter, AlignTop);
         dialog_ex_set_text(
             dialog, "May help with some firmware\n issues", 64, 14, AlignCenter, AlignTop);
     } else {

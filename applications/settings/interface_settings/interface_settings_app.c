@@ -82,7 +82,7 @@ static const char* const menu_style_text[MenuStyleCount] = {
     "Vertical",
     "C64",
     "Compact",
-    "Momentum",
+    "Dashboard",
     "Cover Flow",
 };
 
@@ -94,7 +94,7 @@ static void menu_style_changed(VariableItem* item) {
 
 static const char* const lock_screen_style_text[LockScreenStyleCount] = {
     "Default",
-    "Momentum",
+    "TERF",
 };
 
 static void lock_screen_style_changed(VariableItem* item) {

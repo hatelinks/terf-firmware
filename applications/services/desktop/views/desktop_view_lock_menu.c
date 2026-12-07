@@ -179,7 +179,7 @@ static void cc_ofw_label(
         break;
     case CcPcLink:
         strlcpy(
-            text, model->qflipper_on ? "Disable qFlipper" : "Enable qFlipper", text_size);
+            text, model->qflipper_on ? "Disable PC Link" : "Enable PC Link", text_size);
         break;
     case CcLock:
         strlcpy(text, "Lock", text_size);
@@ -418,7 +418,7 @@ static void cc_quick_row(DesktopQuickRow* row, const DesktopLockMenuViewModel* m
         [CcWifi] = "WiFi",
         [CcDarkMode] = "Dark mode",
         [CcWake] = "Wake",
-        [CcPcLink] = "qFlipper",
+        [CcPcLink] = "PC Link",
         [CcLock] = "Lock",
         [CcSettings] = "Settings",
         [CcUsbStorage] = "USB storage",

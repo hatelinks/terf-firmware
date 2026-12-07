@@ -64,8 +64,8 @@ static bool desktop_usb_storage_input_callback(InputEvent* event, void* context)
     furi_assert(context);
     DesktopUsbStorageView* usb_storage = context;
 
-    if(event->type == InputTypeShort &&
-       (event->key == InputKeyBack || event->key == InputKeyUp)) {
+    /* Only Back exits: wheel rotation reports Up/Down and must not drop the drive. */
+    if(event->type == InputTypeShort && event->key == InputKeyBack) {
         usb_storage->callback(DesktopUsbStorageEventExit, usb_storage->context);
         return true;
     }

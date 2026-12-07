@@ -16,17 +16,11 @@ typedef enum {
     DesktopSettingsHappyMode,
     DesktopSettingsControlCenterStyle,
     DesktopSettingsFavoriteLeftShort,
-    DesktopSettingsFavoriteLeftLong,
     DesktopSettingsFavoriteRightShort,
-    DesktopSettingsFavoriteRightLong,
     DesktopSettingsFavoriteOkLong,
     DesktopSettingsDummyLeft,
-    DesktopSettingsDummyLeftLong,
     DesktopSettingsDummyRight,
-    DesktopSettingsDummyRightLong,
-    DesktopSettingsDummyUpLong,
     DesktopSettingsDummyDown,
-    DesktopSettingsDummyDownLong,
     DesktopSettingsDummyOk,
     DesktopSettingsDummyOkLong,
 } DesktopSettingsEntry;
@@ -206,19 +200,15 @@ void desktop_settings_scene_start_on_enter(void* context) {
 
     variable_item_list_add(variable_item_list, "Happy Mode", 1, NULL, NULL);
 
+    /* Only gestures the wheel can make: a turn has no length, so the Flipper
+     * D-pad long presses (Left/Right/Up/Down Long) do not exist here. */
     variable_item_list_add(variable_item_list, "Favorite App - Left Short", 1, NULL, NULL);
-    variable_item_list_add(variable_item_list, "Favorite App - Left Long", 1, NULL, NULL);
     variable_item_list_add(variable_item_list, "Favorite App - Right Short", 1, NULL, NULL);
-    variable_item_list_add(variable_item_list, "Favorite App - Right Long", 1, NULL, NULL);
     variable_item_list_add(variable_item_list, "Favorite App - Ok Long", 1, NULL, NULL);
 
     variable_item_list_add(variable_item_list, "DummyMode - Left", 1, NULL, NULL);
-    variable_item_list_add(variable_item_list, "DummyMode - Left Long", 1, NULL, NULL);
     variable_item_list_add(variable_item_list, "DummyMode - Right", 1, NULL, NULL);
-    variable_item_list_add(variable_item_list, "DummyMode - Right Long", 1, NULL, NULL);
-    variable_item_list_add(variable_item_list, "DummyMode - Up Long", 1, NULL, NULL);
     variable_item_list_add(variable_item_list, "DummyMode - Down", 1, NULL, NULL);
-    variable_item_list_add(variable_item_list, "DummyMode - Down Long", 1, NULL, NULL);
     variable_item_list_add(variable_item_list, "DummyMode - Ok", 1, NULL, NULL);
     variable_item_list_add(variable_item_list, "DummyMode - Ok Long", 1, NULL, NULL);
 
@@ -254,25 +244,11 @@ bool desktop_settings_scene_start_on_event(void* context, SceneManagerEvent even
                 SCENE_STATE_SET_FAVORITE_APP | FavoriteAppLeftShort);
             scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
             break;
-        case DesktopSettingsFavoriteLeftLong:
-            scene_manager_set_scene_state(
-                app->scene_manager,
-                DesktopSettingsAppSceneFavorite,
-                SCENE_STATE_SET_FAVORITE_APP | FavoriteAppLeftLong);
-            scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
-            break;
         case DesktopSettingsFavoriteRightShort:
             scene_manager_set_scene_state(
                 app->scene_manager,
                 DesktopSettingsAppSceneFavorite,
                 SCENE_STATE_SET_FAVORITE_APP | FavoriteAppRightShort);
-            scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
-            break;
-        case DesktopSettingsFavoriteRightLong:
-            scene_manager_set_scene_state(
-                app->scene_manager,
-                DesktopSettingsAppSceneFavorite,
-                SCENE_STATE_SET_FAVORITE_APP | FavoriteAppRightLong);
             scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
             break;
         case DesktopSettingsFavoriteOkLong:
@@ -290,13 +266,6 @@ bool desktop_settings_scene_start_on_event(void* context, SceneManagerEvent even
                 SCENE_STATE_SET_DUMMY_APP | DummyAppLeftShort);
             scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
             break;
-        case DesktopSettingsDummyLeftLong:
-            scene_manager_set_scene_state(
-                app->scene_manager,
-                DesktopSettingsAppSceneFavorite,
-                SCENE_STATE_SET_DUMMY_APP | DummyAppLeftLong);
-            scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
-            break;
         case DesktopSettingsDummyRight:
             scene_manager_set_scene_state(
                 app->scene_manager,
@@ -304,32 +273,11 @@ bool desktop_settings_scene_start_on_event(void* context, SceneManagerEvent even
                 SCENE_STATE_SET_DUMMY_APP | DummyAppRightShort);
             scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
             break;
-        case DesktopSettingsDummyRightLong:
-            scene_manager_set_scene_state(
-                app->scene_manager,
-                DesktopSettingsAppSceneFavorite,
-                SCENE_STATE_SET_DUMMY_APP | DummyAppRightLong);
-            scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
-            break;
-        case DesktopSettingsDummyUpLong:
-            scene_manager_set_scene_state(
-                app->scene_manager,
-                DesktopSettingsAppSceneFavorite,
-                SCENE_STATE_SET_DUMMY_APP | DummyAppUpLong);
-            scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
-            break;
         case DesktopSettingsDummyDown:
             scene_manager_set_scene_state(
                 app->scene_manager,
                 DesktopSettingsAppSceneFavorite,
                 SCENE_STATE_SET_DUMMY_APP | DummyAppDownShort);
-            scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
-            break;
-        case DesktopSettingsDummyDownLong:
-            scene_manager_set_scene_state(
-                app->scene_manager,
-                DesktopSettingsAppSceneFavorite,
-                SCENE_STATE_SET_DUMMY_APP | DummyAppDownLong);
             scene_manager_next_scene(app->scene_manager, DesktopSettingsAppSceneFavorite);
             break;
         case DesktopSettingsDummyOk:

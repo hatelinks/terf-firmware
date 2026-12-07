@@ -4,7 +4,6 @@ App(
     apptype=FlipperAppType.METAPACKAGE,
     provides=[
         "blink_test",
-        "vibro_test",
         "keypad_test",
         "usb_test",
         "usb_mouse",

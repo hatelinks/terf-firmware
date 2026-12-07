@@ -579,7 +579,7 @@ static void momentum_settings_list_enter(void* context, uint32_t index) {
             app->view_dispatcher, MomentumSettingsPageFrequencies);
     } else if(app->current_page == MomentumSettingsPageDolphin && index == 1U) {
         app->number_input_for_xp = true;
-        number_input_set_header_text(app->number_input, "Dolphin XP");
+        number_input_set_header_text(app->number_input, "Mascot XP");
         number_input_set_result_callback(
             app->number_input,
             momentum_settings_number_done,
@@ -1832,7 +1832,7 @@ static void momentum_settings_show_page(
 
         variable_item_list_add(app->variable_item_list, "Frequencies", 1, NULL, app);
     } else if(page == MomentumSettingsPageDolphin) {
-        variable_item_list_set_header(app->variable_item_list, "Dolphin");
+        variable_item_list_set_header(app->variable_item_list, "Mascot");
 
         char label[16];
         item = variable_item_list_add(app->variable_item_list, "Level", 1, NULL, app);
@@ -1877,7 +1877,7 @@ static void momentum_settings_show_page(
 
         item = variable_item_list_add(
             app->variable_item_list,
-            "Dolphin Sad Timer",
+            "Mood Timer",
             COUNT_OF(momentum_butthurt_timer_values),
             momentum_settings_butthurt_timer_changed,
             app);
@@ -1889,7 +1889,7 @@ static void momentum_settings_show_page(
         variable_item_set_current_value_text(item, momentum_butthurt_timer_text[value_index]);
 
         /* Kept last so the rows above keep the indices the enter handler maps. */
-        variable_item_list_add(app->variable_item_list, "Dolphin", 1, NULL, app);
+        variable_item_list_add(app->variable_item_list, "Mascot", 1, NULL, app);
 
         /* The slideshow is embedded in the firmware now, so a missing card asset
          * is no longer a reason to lock this: the old "needs firstboot.bin"

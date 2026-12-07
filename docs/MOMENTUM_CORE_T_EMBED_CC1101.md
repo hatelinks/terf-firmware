@@ -69,13 +69,13 @@ Navigation on the T-Embed's rotary encoder:
 
 `Wii` is a grid: up/down moves within a column, left/right between columns. `C64` and `Compact` use left/right to switch columns.
 
-The default is `List`, the stock menu. Upstream Momentum defaults to `DSi`, so a `.momentum_settings.txt` carried over from Momentum will select DSi rather than the default here.
+The default is `List`. On the main menu it is drawn on the native 320x170 canvas: a header with the position counter and four rows of 36 px, each with the app icon at double size. The selected row is filled with the theme's primary color (`components/gui/terf_theme.h`, taken from the Bruce theme). The list is static: icons do not animate and long names are cut with "...", so the panel is redrawn only when the selection moves, and one wheel step sends two rows and the counter. Upstream Momentum defaults to `DSi`, so a `.momentum_settings.txt` carried over from Momentum will select DSi rather than the default here.
 
 `Vertical` rotates the canvas and honours the left-handed setting (`FuriHalRtcFlagHandOrient`), which swaps its left and right.
 
-The `PS4` style shows the dolphin level, read through the public `dolphin_stats()` API rather than upstream's reach into `dolphin->state->data.icounter`. The `MNTM` style shows the device name, clock, battery percentage, charge state and 5 V OTG state.
+The `PS4` style shows the mascot level, read through the public `dolphin_stats()` API rather than upstream's reach into `dolphin->state->data.icounter`. The `MNTM` style shows the device name, clock, battery percentage, charge state and 5 V OTG state.
 
-Because the port renders a 128x64 logical framebuffer and aspect-fit scales it to the 320x170 LCD, the styles keep Momentum's pixel-exact layout rather than being re-laid out for the wider panel.
+The other styles render a 128x64 logical framebuffer that is aspect-fit scaled to the 320x170 LCD, so they keep Momentum's pixel-exact layout rather than being re-laid out for the wider panel.
 
 ## Lockscreen
 
@@ -97,7 +97,7 @@ Unlocking without a PIN is Back three times. **With a PIN set, rotate up to open
 - **Lock On Boot** — lock at startup when a PIN is set. On by default, which is both upstream's default and what this port did unconditionally before. With no PIN set it has no effect.
 - **Locked USB RPC** / **Locked BLE RPC** — allow qFlipper and BLE serial to open an RPC session while the device is locked. Both off by default, so a locked device refuses RPC on either transport.
 
-**Momentum > Misc > Dolphin Sad Timer** sets how long the dolphin waits before getting sadder on its own, from `30 M` to `48 H`, defaulting to `6 H`. `OFF` stops the timer entirely rather than arming it with a zero period.
+**Momentum > Misc > Mood Timer** sets how long the mascot waits before getting sadder on its own, from `30 M` to `48 H`, defaulting to `6 H`. `OFF` stops the timer entirely rather than arming it with a zero period.
 
 Two Momentum settings are persisted and sanitized but not yet wired: `favorite_timeout`, which needs upstream's archive favourite-timeout helper plus hooks in the NFC and LFRFID emulate scenes, and `bad_pins_format`, which formats storage after ten failed PIN attempts.
 

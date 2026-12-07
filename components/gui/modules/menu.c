@@ -40,6 +40,8 @@ typedef struct {
 
     /* Drawn as the color list on the 320x170 canvas, see menu_set_native(). */
     bool native;
+    /* Pixels the selected label does not fit by, from the last frame. */
+    size_t native_overflow;
 } MenuModel;
 
 static void menu_process_up(Menu* menu);
@@ -127,7 +129,16 @@ static void menu_draw_native(Canvas* canvas, MenuModel* model) {
         rows[visible].icon = item->icon;
     }
 
-    menu_native_draw(canvas, "TERF", &I_TerfMark_16x16, rows, visible, top, model->position, count);
+    model->native_overflow = menu_native_draw(
+        canvas,
+        "TERF",
+        &I_TerfMark_16x16,
+        rows,
+        visible,
+        top,
+        model->position,
+        count,
+        model->scroll_counter);
 
     for(size_t i = 0; i < visible; i++) {
         furi_string_free(names[i]);
@@ -654,15 +665,29 @@ static bool menu_input_callback(InputEvent* event, void* context) {
 
 static void menu_scroll_timer_callback(void* context) {
     Menu* menu = context;
+    if(menu->native) {
+        /* Redraw only while the selected label is too long to fit. */
+        bool scrolling = false;
+        with_view_model(
+            menu->view,
+            MenuModel * model,
+            {
+                scrolling = model->native_overflow > 0;
+                if(scrolling) model->scroll_counter++;
+            },
+            scrolling);
+        return;
+    }
     with_view_model(menu->view, MenuModel * model, { model->scroll_counter++; }, true);
 }
 
 static void menu_enter(void* context) {
     Menu* menu = context;
-    /* The color list is static: no icon animation and no marquee, so it is
-     * redrawn only when the selection moves. */
+    /* The color list has no icon animation. The timer moves a selected label
+     * that is too long; for one that fits it causes no redraw. */
     if(menu->native) {
         with_view_model(menu->view, MenuModel * model, { model->scroll_counter = 0; }, true);
+        furi_timer_start(menu->scroll_timer, MENU_NATIVE_SCROLL_TICK_MS);
         return;
     }
     with_view_model(
@@ -786,6 +811,7 @@ void menu_reset(Menu* menu) {
             MenuItemArray_reset(model->items);
             model->position = 0;
             model->vertical_offset = 0;
+            model->scroll_counter = 0;
         },
         true);
 }

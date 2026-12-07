@@ -69,7 +69,7 @@ Navigation on the T-Embed's rotary encoder:
 
 `Wii` is a grid: up/down moves within a column, left/right between columns. `C64` and `Compact` use left/right to switch columns.
 
-The default is `List`. On the main menu it is drawn on the native 320x170 canvas: a header with the position counter and four rows of 36 px, each with the app icon at double size. The selected row is filled with the theme's primary color (`components/gui/terf_theme.h`, taken from the Bruce theme). The list is static: icons do not animate and long names are cut with "...", so the panel is redrawn only when the selection moves, and one wheel step sends two rows and the counter. Upstream Momentum defaults to `DSi`, so a `.momentum_settings.txt` carried over from Momentum will select DSi rather than the default here.
+The default is `List`. On the main menu it is drawn on the native 320x170 canvas: a header with the position counter and four rows of 36 px, each with the app icon at double size. The selected row is filled with the theme's primary color (`components/gui/terf_theme.h`, taken from the Bruce theme). Icons do not animate. A long name is cut with "..." in the other rows; in the selected row it scrolls after a 1 s pause until its end is visible, pauses and starts over, redrawing only that row. A name that fits causes no redraw, so one wheel step sends two rows and the counter. Upstream Momentum defaults to `DSi`, so a `.momentum_settings.txt` carried over from Momentum will select DSi rather than the default here.
 
 `Vertical` rotates the canvas and honours the left-handed setting (`FuriHalRtcFlagHandOrient`), which swaps its left and right.
 

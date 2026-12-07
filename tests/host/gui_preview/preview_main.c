@@ -142,13 +142,13 @@ int main(int argc, char** argv) {
 
     size_t menu_top = menu_native_top(0, 0, menu_count);
     preview_begin(canvas, true);
-    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 0, menu_count);
+    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 0, menu_count, 0);
     canvas_commit(canvas);
     preview_save(out(dir, "menu"));
 
     // One wheel step inside the window: two rows and the counter are sent.
     preview_begin(canvas, true);
-    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 1, menu_count);
+    menu_native_draw(canvas, "TERF", &preview_I_TerfMark_16x16, menu_all, MENU_NATIVE_VISIBLE, menu_top, 1, menu_count, 0);
     canvas_commit(canvas);
     preview_save(out(dir, "menu_step"));
     assert(preview_last_sent_pixels() > 0);
@@ -160,10 +160,58 @@ int main(int argc, char** argv) {
     menu_top = menu_native_top(menu_top, 7, menu_count);
     assert(menu_top == 4);
     preview_begin(canvas, true);
-    menu_native_draw(
-        canvas, "TERF", &preview_I_TerfMark_16x16, &menu_all[menu_top], MENU_NATIVE_VISIBLE, menu_top, 7, menu_count);
+    const size_t overflow = menu_native_draw(
+        canvas,
+        "TERF",
+        &preview_I_TerfMark_16x16,
+        &menu_all[menu_top],
+        MENU_NATIVE_VISIBLE,
+        menu_top,
+        7,
+        menu_count,
+        0);
     canvas_commit(canvas);
     preview_save(out(dir, "menu_long_label"));
+    assert(overflow > 0);
+
+    // The long selected label scrolls after a pause; only its row is sent.
+    assert(menu_native_scroll_offset(MENU_NATIVE_SCROLL_PAUSE - 1, overflow) == 0);
+    const uint32_t ticks = MENU_NATIVE_SCROLL_PAUSE + 40;
+    preview_begin(canvas, true);
+    menu_native_draw(
+        canvas,
+        "TERF",
+        &preview_I_TerfMark_16x16,
+        &menu_all[menu_top],
+        MENU_NATIVE_VISIBLE,
+        menu_top,
+        7,
+        menu_count,
+        ticks);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_scroll"));
+    assert(preview_last_sent_pixels() > 0);
+    assert(preview_last_sent_pixels() <= CANVAS_NATIVE_WIDTH * 36);
+
+    // It stops with its end in view, then starts over.
+    const uint32_t moving = (overflow + MENU_NATIVE_SCROLL_STEP - 1) / MENU_NATIVE_SCROLL_STEP;
+    assert(menu_native_scroll_offset(MENU_NATIVE_SCROLL_PAUSE + moving, overflow) == overflow);
+    assert(
+        menu_native_scroll_offset(MENU_NATIVE_SCROLL_PAUSE * 2 + moving, overflow) == 0);
+    assert(menu_native_scroll_offset(1000, 0) == 0);
+    preview_begin(canvas, true);
+    menu_native_draw(
+        canvas,
+        "TERF",
+        &preview_I_TerfMark_16x16,
+        &menu_all[menu_top],
+        MENU_NATIVE_VISIBLE,
+        menu_top,
+        7,
+        menu_count,
+        MENU_NATIVE_SCROLL_PAUSE + moving);
+    canvas_commit(canvas);
+    preview_save(out(dir, "menu_scroll_end"));
 
     // Wrapping from the last row to the first jumps back to the top.
     assert(menu_native_top(menu_top, 0, menu_count) == 0);

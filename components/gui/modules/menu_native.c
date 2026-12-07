@@ -28,6 +28,16 @@ size_t menu_native_top(size_t top, size_t selected, size_t count) {
     return top;
 }
 
+size_t menu_native_scroll_offset(uint32_t ticks, size_t overflow) {
+    if(!overflow) return 0;
+    const uint32_t moving = (overflow + MENU_NATIVE_SCROLL_STEP - 1) / MENU_NATIVE_SCROLL_STEP;
+    const uint32_t cycle = MENU_NATIVE_SCROLL_PAUSE + moving + MENU_NATIVE_SCROLL_PAUSE;
+    const uint32_t phase = ticks % cycle;
+    if(phase < MENU_NATIVE_SCROLL_PAUSE) return 0;
+    const size_t offset = (size_t)(phase - MENU_NATIVE_SCROLL_PAUSE) * MENU_NATIVE_SCROLL_STEP;
+    return offset < overflow ? offset : overflow;
+}
+
 /* Draws text cut to width, ending in "..." when it does not fit. */
 static void menu_native_draw_fit(Canvas* canvas, int32_t x, int32_t y, const char* text) {
     if(canvas_string_width(canvas, text) <= LABEL_WIDTH) {
@@ -60,7 +70,13 @@ static void menu_native_draw_icon(Canvas* canvas, IconAnimation* icon, int32_t y
     canvas_draw_icon_animation_zoom(canvas, x, top, zoom, icon);
 }
 
-static void menu_native_draw_row(Canvas* canvas, const MenuNativeRow* row, int32_t y, bool selected) {
+/* Returns how many pixels the label of a selected row does not fit by. */
+static size_t menu_native_draw_row(
+    Canvas* canvas,
+    const MenuNativeRow* row,
+    int32_t y,
+    bool selected,
+    uint32_t ticks) {
     if(selected) {
         canvas_set_color_rgb(canvas, TERF_THEME_PRIMARY);
         canvas_draw_rbox(canvas, ROW_X, y, ROW_WIDTH, ROW_BOX, 6);
@@ -70,10 +86,23 @@ static void menu_native_draw_row(Canvas* canvas, const MenuNativeRow* row, int32
     menu_native_draw_icon(canvas, row->icon, y);
 
     canvas_set_font(canvas, selected ? FontPrimary : FontSecondary);
-    menu_native_draw_fit(canvas, LABEL_X, y + ROW_BOX / 2 + 7, row->label);
+    const int32_t baseline = y + ROW_BOX / 2 + 7;
+    const size_t width = canvas_string_width(canvas, row->label);
+    if(!selected || width <= LABEL_WIDTH) {
+        menu_native_draw_fit(canvas, LABEL_X, baseline, row->label);
+        return 0;
+    }
+
+    /* The selected label scrolls inside its box so it can be read whole. */
+    const size_t overflow = width - LABEL_WIDTH;
+    canvas_set_clip(canvas, LABEL_X, y, LABEL_WIDTH, ROW_BOX);
+    canvas_draw_str(
+        canvas, LABEL_X - (int32_t)menu_native_scroll_offset(ticks, overflow), baseline, row->label);
+    canvas_reset_clip(canvas);
+    return overflow;
 }
 
-void menu_native_draw(
+size_t menu_native_draw(
     Canvas* canvas,
     const char* title,
     const Icon* mark,
@@ -81,7 +110,8 @@ void menu_native_draw(
     size_t visible,
     size_t top,
     size_t selected,
-    size_t count) {
+    size_t count,
+    uint32_t ticks) {
     canvas_clear_rgb(canvas, TERF_THEME_BACKGROUND);
 
     int32_t title_x = ROW_X + 4;
@@ -112,12 +142,15 @@ void menu_native_draw(
         canvas_set_color_rgb(canvas, TERF_THEME_DIM);
         canvas_set_font(canvas, FontSecondary);
         canvas_draw_str(canvas, LABEL_X, HEADER_HEIGHT + 24, "Empty");
-        return;
+        return 0;
     }
 
+    size_t overflow = 0;
     for(size_t i = 0; i < visible && i < MENU_NATIVE_VISIBLE; i++) {
-        menu_native_draw_row(
-            canvas, &rows[i], HEADER_HEIGHT + i * ROW_HEIGHT, top + i == selected);
+        const bool is_selected = top + i == selected;
+        const size_t row_overflow = menu_native_draw_row(
+            canvas, &rows[i], HEADER_HEIGHT + i * ROW_HEIGHT, is_selected, ticks);
+        if(is_selected) overflow = row_overflow;
     }
 
     if(count > MENU_NATIVE_VISIBLE) {
@@ -130,4 +163,5 @@ void menu_native_draw(
         canvas_set_color_rgb(canvas, TERF_THEME_SECONDARY);
         canvas_draw_box(canvas, BAR_X, HEADER_HEIGHT + offset, BAR_WIDTH, thumb);
     }
+    return overflow;
 }

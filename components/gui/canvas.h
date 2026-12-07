@@ -290,6 +290,25 @@ void canvas_draw_icon_animation_ex(
     int32_t height_scale,
     IconAnimation* icon_animation);
 
+/** Limit drawing to a rectangle
+ *
+ * Everything drawn until canvas_reset_clip() is cut to the rectangle, for
+ * example text moved partly out of its box.
+ *
+ * @param      canvas  Canvas instance
+ * @param      x       x coordinate
+ * @param      y       y coordinate
+ * @param      width   width
+ * @param      height  height
+ */
+void canvas_set_clip(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t height);
+
+/** Allow drawing on the whole canvas again
+ *
+ * @param      canvas  Canvas instance
+ */
+void canvas_reset_clip(Canvas* canvas);
+
 /** Draw the current animation frame enlarged by a whole factor.
  *
  * Each icon pixel becomes a zoom x zoom block and every run of set pixels in

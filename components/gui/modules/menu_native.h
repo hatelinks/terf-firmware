@@ -5,6 +5,7 @@
 #pragma once
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include "../canvas.h"
 #include "../icon_animation.h"
@@ -15,6 +16,12 @@ extern "C" {
 
 /** Rows that fit under the header. */
 #define MENU_NATIVE_VISIBLE 4
+
+/** Tick of the label scroll. Each tick moves a long selected label by
+ * MENU_NATIVE_SCROLL_STEP pixels after a pause at its start. */
+#define MENU_NATIVE_SCROLL_TICK_MS 40
+#define MENU_NATIVE_SCROLL_STEP    2
+#define MENU_NATIVE_SCROLL_PAUSE   25
 
 typedef struct {
     const char* label;
@@ -31,6 +38,18 @@ typedef struct {
  */
 size_t menu_native_top(size_t top, size_t selected, size_t count);
 
+/** Pixels a long label is moved left after a number of scroll ticks.
+ *
+ * The label stands still for MENU_NATIVE_SCROLL_PAUSE ticks, moves until its
+ * end is visible, stands still again and starts over.
+ *
+ * @param      ticks     ticks since the row was selected
+ * @param      overflow  pixels the label is wider than its box
+ *
+ * @return     offset in pixels, 0..overflow
+ */
+size_t menu_native_scroll_offset(uint32_t ticks, size_t overflow);
+
 /** Draw the header and the visible rows.
  *
  * @param      canvas    native canvas
@@ -41,8 +60,11 @@ size_t menu_native_top(size_t top, size_t selected, size_t count);
  * @param      top       number of the first visible row
  * @param      selected  number of the selected row
  * @param      count     number of rows in the menu
+ * @param      ticks     scroll ticks since the selection moved
+ *
+ * @return     pixels the selected label is wider than its box, 0 if it fits
  */
-void menu_native_draw(
+size_t menu_native_draw(
     Canvas* canvas,
     const char* title,
     const Icon* mark,
@@ -50,7 +72,8 @@ void menu_native_draw(
     size_t visible,
     size_t top,
     size_t selected,
-    size_t count);
+    size_t count,
+    uint32_t ticks);
 
 #ifdef __cplusplus
 }

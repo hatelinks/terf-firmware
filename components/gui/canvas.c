@@ -592,6 +592,20 @@ void canvas_draw_icon_animation_ex(
         IconRotation0);
 }
 
+void canvas_set_clip(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t height) {
+    furi_check(canvas);
+    x += canvas->offset_x;
+    y += canvas->offset_y;
+    if(x < 0) x = 0;
+    if(y < 0) y = 0;
+    u8g2_SetClipWindow(canvas->active, x, y, x + width, y + height);
+}
+
+void canvas_reset_clip(Canvas* canvas) {
+    furi_check(canvas);
+    u8g2_SetMaxClipWindow(canvas->active);
+}
+
 void canvas_draw_icon_animation_zoom(
     Canvas* canvas,
     int32_t x,

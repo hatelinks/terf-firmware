@@ -80,3 +80,8 @@ void preview_view_key(View* view, InputKey key) {
     event.type = InputTypeRelease;
     view->input_callback(&event, view->context);
 }
+
+void view_set_input_mode(View* view, ViewInputMode input_mode) {
+    (void)view;
+    (void)input_mode;
+}

@@ -6,6 +6,7 @@
 #include <string.h>
 
 #include <canvas_i.h>
+#include <icon_i.h>
 #include <furi_hal.h>
 #include <furi_hal_display_mono.h>
 #include <momentum/settings.h>
@@ -139,19 +140,15 @@ void compress_icon_decode(CompressIcon* instance, const uint8_t* icon_data, uint
 }
 
 const uint8_t* icon_get_frame_data(const Icon* instance, uint32_t frame) {
-    (void)instance;
-    (void)frame;
-    return NULL;
+    return instance->frames[frame];
 }
 
 uint16_t icon_get_width(const Icon* instance) {
-    (void)instance;
-    return 0;
+    return instance->width;
 }
 
 uint16_t icon_get_height(const Icon* instance) {
-    (void)instance;
-    return 0;
+    return instance->height;
 }
 
 const uint8_t* icon_animation_get_data(const IconAnimation* instance) {

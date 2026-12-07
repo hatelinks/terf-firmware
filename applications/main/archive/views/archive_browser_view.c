@@ -233,6 +233,49 @@ static void render_item_menu(Canvas* canvas, ArchiveBrowserViewModel* model) {
     }*/
     size_t size_menu = menu_array_size(model->context_menu);
 
+    if(model->native) {
+        /* Panel on the right: title row, then one row per action. */
+        const int32_t line_height = 22;
+        const int32_t menu_x = 150;
+        const size_t menu_width = canvas_width(canvas) - menu_x;
+        const size_t menu_height = 30 + size_menu * line_height + 4;
+
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_rbox(canvas, menu_x, 0, menu_width, menu_height, 6);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_draw_rframe(canvas, menu_x, 0, menu_width, menu_height, 6);
+        canvas_draw_line(canvas, menu_x, 28, menu_x + menu_width - 1, 28);
+
+        canvas_set_font(canvas, FontPrimary);
+        canvas_draw_str_aligned(
+            canvas,
+            menu_x + menu_width / 2,
+            21,
+            AlignCenter,
+            AlignBottom,
+            model->menu_file_manage ? "Manage" : "Actions");
+        if(model->menu_can_switch) {
+            canvas_draw_icon_zoom(canvas, menu_x + 8, 7, &I_ButtonLeft_4x7, 2);
+            canvas_draw_icon_zoom(canvas, menu_x + menu_width - 16, 7, &I_ButtonRight_4x7, 2);
+        }
+
+        canvas_set_font(canvas, FontSecondary);
+        for(size_t i = 0; i < size_menu; i++) {
+            ArchiveContextMenuItem_t* current = menu_array_get(model->context_menu, i);
+            const int32_t y = 30 + i * line_height;
+            if(i == model->menu_idx) {
+                canvas_set_color(canvas, ColorBlack);
+                canvas_draw_rbox(canvas, menu_x + 4, y, menu_width - 8, line_height, 4);
+                canvas_set_color(canvas, ColorWhite);
+            } else {
+                canvas_set_color(canvas, ColorBlack);
+            }
+            canvas_draw_str(canvas, menu_x + 14, y + 16, furi_string_get_cstr(current->text));
+        }
+        canvas_set_color(canvas, ColorBlack);
+        return;
+    }
+
     const uint8_t menu_y = 0;
     const uint8_t menu_height = 48;
     const uint8_t line_height = 10;
@@ -300,6 +343,129 @@ static void archive_draw_loading(Canvas* canvas, ArchiveBrowserViewModel* model)
     uint8_t y = 64 / 2 - 24 / 2;
 
     canvas_draw_icon(canvas, x, y, &A_Loading_24);
+}
+
+/* Native layout: a 28 pixel tab bar and six rows of 23 pixels. */
+#define ARCHIVE_NATIVE_BAR_HEIGHT 28
+#define ARCHIVE_NATIVE_ROW_HEIGHT 23
+#define ARCHIVE_NATIVE_LIST_TOP   31
+
+static void archive_render_status_bar_native(Canvas* canvas, ArchiveBrowserViewModel* model) {
+    const char* tab_name = ArchiveTabNames[model->tab_idx];
+    const int32_t width = canvas_width(canvas);
+
+    canvas_set_color(canvas, ColorBlack);
+    canvas_draw_line(canvas, 0, ARCHIVE_NATIVE_BAR_HEIGHT, width - 1, ARCHIVE_NATIVE_BAR_HEIGHT);
+
+    canvas_set_font(canvas, FontPrimary);
+    const size_t tab_width = canvas_string_width(canvas, tab_name) + 20;
+    canvas_draw_rbox(canvas, 0, 0, tab_width, ARCHIVE_NATIVE_BAR_HEIGHT + 5, 6);
+    canvas_set_color(canvas, ColorWhite);
+    canvas_draw_str(canvas, 10, 21, tab_name);
+    canvas_set_color(canvas, ColorBlack);
+
+    canvas_draw_rframe(canvas, width - 46, 2, 46, 24, 5);
+    if(model->move_fav) {
+        canvas_draw_icon_zoom(canvas, width - 39, 10, &I_ButtonUp_7x4, 2);
+        canvas_draw_icon_zoom(canvas, width - 21, 10, &I_ButtonDown_7x4, 2);
+    } else {
+        canvas_draw_icon_zoom(canvas, width - 36, 7, &I_ButtonLeft_4x7, 2);
+        canvas_draw_icon_zoom(canvas, width - 18, 7, &I_ButtonRight_4x7, 2);
+    }
+
+    if(model->clipboard_mode != CLIPBOARD_MODE_OFF) {
+        canvas_set_font(canvas, FontSecondary);
+        canvas_draw_rframe(canvas, width - 110, 2, 58, 24, 5);
+        canvas_draw_str_aligned(
+            canvas,
+            width - 81,
+            20,
+            AlignCenter,
+            AlignBottom,
+            (model->clipboard_mode == CLIPBOARD_MODE_COPY) ? "Copy" : "Cut");
+    }
+}
+
+static void draw_list_native(Canvas* canvas, ArchiveBrowserViewModel* model) {
+    const size_t array_size = files_array_size(model->files);
+    const uint32_t rows = archive_list_rows(model);
+    const bool scrollbar = model->item_cnt > rows;
+    const int32_t row_width = canvas_width(canvas) - (scrollbar ? 9 : 1);
+
+    canvas_set_font(canvas, FontSecondary);
+    FuriString* str_buf = furi_string_alloc();
+
+    for(uint32_t i = 0; i < MIN(model->item_cnt, rows); ++i) {
+        const int32_t idx = CLAMP((uint32_t)(i + model->list_offset), model->item_cnt, 0u);
+        const int32_t x_offset = (model->move_fav && model->item_idx == idx) ? MOVE_OFFSET * 2 : 0;
+        const int32_t y = ARCHIVE_NATIVE_LIST_TOP + i * ARCHIVE_NATIVE_ROW_HEIGHT;
+
+        ArchiveFileTypeEnum file_type = ArchiveFileTypeLoading;
+        uint8_t* custom_icon_data = NULL;
+
+        if(archive_is_item_in_array(model, idx)) {
+            ArchiveFile_t* file = files_array_get(
+                model->files, CLAMP(idx - model->array_offset, (int32_t)(array_size - 1), 0));
+            file_type = file->type;
+            if(file_type == ArchiveFileTypeApplication) {
+                if(file->custom_icon_data) {
+                    custom_icon_data = file->custom_icon_data;
+                    furi_string_set(str_buf, file->custom_name);
+                } else {
+                    file_type = ArchiveFileTypeUnknown;
+                    path_extract_filename(file->path, str_buf, archive_is_known_app(file->type));
+                }
+            } else {
+                path_extract_filename(file->path, str_buf, archive_is_known_app(file->type));
+            }
+        } else {
+            furi_string_set(str_buf, "---");
+        }
+
+        size_t scroll_counter = 0;
+        if(model->item_idx == idx) {
+            canvas_set_color(canvas, ColorBlack);
+            canvas_draw_rbox(
+                canvas, x_offset, y, row_width - x_offset, ARCHIVE_NATIVE_ROW_HEIGHT, 5);
+            canvas_set_color(canvas, ColorWhite);
+            scroll_counter = model->scroll_counter < SCROLL_DELAY ?
+                                 0 :
+                                 model->scroll_counter - SCROLL_DELAY;
+        } else {
+            canvas_set_color(canvas, ColorBlack);
+        }
+
+        if(custom_icon_data) {
+            canvas_draw_bitmap_zoom(canvas, 5 + x_offset, y + 1, 11, 10, custom_icon_data, 2);
+        } else {
+            canvas_draw_icon_zoom(canvas, 5 + x_offset, y + 1, ArchiveItemIcons[file_type], 2);
+        }
+
+        elements_scrollable_text_line(
+            canvas,
+            34 + x_offset,
+            y + 17,
+            row_width - 40 - x_offset,
+            str_buf,
+            scroll_counter,
+            (model->item_idx != idx));
+    }
+
+    furi_string_free(str_buf);
+
+    if(scrollbar) {
+        elements_scrollbar_pos(
+            canvas,
+            canvas_width(canvas),
+            ARCHIVE_NATIVE_LIST_TOP,
+            canvas_height(canvas) - ARCHIVE_NATIVE_LIST_TOP,
+            model->item_idx,
+            model->item_cnt);
+    }
+
+    if(model->menu) {
+        render_item_menu(canvas, model);
+    }
 }
 
 static void draw_list(Canvas* canvas, ArchiveBrowserViewModel* model) {
@@ -438,6 +604,31 @@ static void archive_render_status_bar(Canvas* canvas, ArchiveBrowserViewModel* m
 
 static void archive_view_render(Canvas* canvas, void* mdl) {
     ArchiveBrowserViewModel* model = mdl;
+
+    /* The layout follows the canvas the frame is actually drawn on. */
+    model->native = canvas_width(canvas) >= CANVAS_NATIVE_WIDTH;
+    if(model->native) {
+        archive_render_status_bar_native(canvas, model);
+        if(model->folder_loading) {
+            canvas_draw_icon_zoom(
+                canvas, canvas_width(canvas) / 2 - 24, canvas_height(canvas) / 2 - 10, &A_Loading_24, 2);
+        } else if(model->item_cnt > 0) {
+            draw_list_native(canvas, model);
+        } else {
+            canvas_set_font(canvas, FontSecondary);
+            canvas_draw_str_aligned(
+                canvas,
+                canvas_width(canvas) / 2,
+                canvas_height(canvas) / 2 + 14,
+                AlignCenter,
+                AlignCenter,
+                "Empty");
+            if(model->menu) {
+                render_item_menu(canvas, model);
+            }
+        }
+        return;
+    }
 
     archive_render_status_bar(canvas, mdl);
 
@@ -707,6 +898,7 @@ ArchiveBrowserView* browser_alloc(void) {
     view_set_context(browser->view, browser);
     view_set_draw_callback(browser->view, archive_view_render);
     view_set_input_callback(browser->view, archive_view_input);
+    view_set_native(browser->view, true);
     view_set_enter_callback(browser->view, browser_view_enter);
     view_set_exit_callback(browser->view, browser_view_exit);
 
@@ -722,6 +914,7 @@ ArchiveBrowserView* browser_alloc(void) {
             menu_array_init(model->context_menu);
             model->tab_idx = TAB_DEFAULT;
             model->clipboard_mode = CLIPBOARD_MODE_OFF;
+            model->native = true;
         },
         true);
 

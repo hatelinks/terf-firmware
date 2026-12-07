@@ -267,8 +267,150 @@ static void text_input_backspace_cb(TextInputModel* model) {
     }
 }
 
+/* Native layout. Key positions come from the 128x64 tables: columns are
+ * spread over the panel, the three rows get fixed baselines. */
+#define TEXT_INPUT_NATIVE_KEY_WIDTH  19
+#define TEXT_INPUT_NATIVE_KEY_HEIGHT 26
+
+static int32_t text_input_native_key_x(const TextInputKey* key) {
+    return 6 + key->x * 5 / 2;
+}
+
+static int32_t text_input_native_row_y(uint8_t row) {
+    return 96 + row * 30;
+}
+
+static void text_input_view_draw_native(Canvas* canvas, TextInputModel* model) {
+    const size_t text_length = model->text_buffer ? strlen(model->text_buffer) : 0;
+    size_t needed_string_width = canvas_width(canvas) - 20;
+    int32_t start_pos = 10;
+
+    model->cursor_pos = model->cursor_pos > text_length ? text_length : model->cursor_pos;
+    const size_t cursor_pos = model->cursor_pos;
+
+    canvas_clear(canvas);
+    canvas_set_color(canvas, ColorBlack);
+    canvas_set_font(canvas, FontSecondary);
+
+    canvas_draw_str(canvas, 6, 18, model->header);
+    canvas_draw_rframe(canvas, 2, 26, canvas_width(canvas) - 4, 32, 5);
+
+    /* Room for the cursor and for the dots added below. */
+    char buf[text_length + 8];
+    if(model->text_buffer) {
+        strlcpy(buf, model->text_buffer, text_length + 1);
+    } else {
+        buf[0] = '\0';
+    }
+    char* str = buf;
+
+    if(model->clear_default_text) {
+        canvas_draw_rbox(canvas, start_pos - 3, 30, canvas_string_width(canvas, str) + 6, 24, 4);
+        canvas_set_color(canvas, ColorWhite);
+    } else {
+        char* move = str + cursor_pos;
+        memmove(move + 1, move, strlen(move) + 1);
+        str[cursor_pos] = '|';
+    }
+
+    if(cursor_pos > 0 && canvas_string_width(canvas, str) > needed_string_width) {
+        canvas_draw_str(canvas, start_pos, 48, "...");
+        start_pos += 14;
+        needed_string_width -= 18;
+        for(size_t off = 0;
+            strlen(str) && canvas_string_width(canvas, str) > needed_string_width &&
+            off < cursor_pos;
+            off++) {
+            str++;
+        }
+    }
+
+    if(canvas_string_width(canvas, str) > needed_string_width) {
+        needed_string_width -= 12;
+        size_t len = strlen(str);
+        while(len && canvas_string_width(canvas, str) > needed_string_width) {
+            str[len--] = '\0';
+        }
+        strcat(str, "...");
+    }
+
+    canvas_draw_str(canvas, start_pos, 48, str);
+
+    canvas_set_font(canvas, FontKeyboard);
+
+    const bool symbols_active = model->selected_keyboard != letters_keyboard.keyboard_index;
+    const bool uppercase = model->auto_capitalize &&
+                           (model->clear_default_text || text_length == 0) && !symbols_active;
+    for(uint8_t row = 0; row < keyboard_row_count; row++) {
+        const uint8_t column_count = get_row_size(model, row);
+        const TextInputKey* keys = get_row(model, row);
+        const int32_t baseline = text_input_native_row_y(row);
+        const int32_t cell_y = baseline - 19;
+
+        for(size_t column = 0; column < column_count; column++) {
+            const bool selected = !model->cursor_select && model->selected_row == row &&
+                                  model->selected_column == column;
+            const int32_t x = text_input_native_key_x(&keys[column]);
+            const Icon* icon = NULL;
+
+            if(keys[column].text == ENTER_KEY) {
+                icon = selected ? &I_KeySaveSelected_24x11 : &I_KeySave_24x11;
+            } else if(keys[column].text == BACKSPACE_KEY) {
+                icon = selected ? &I_KeyBackspaceSelected_16x9 : &I_KeyBackspace_16x9;
+            } else if(keys[column].text == SWITCH_KEYBOARD_KEY) {
+                icon = selected ? &I_KeyKeyboardSelected_10x11 : &I_KeyKeyboard_10x11;
+            }
+
+            canvas_set_color(canvas, ColorBlack);
+            if(icon) {
+                canvas_draw_icon_zoom(
+                    canvas,
+                    x - 2,
+                    cell_y + (TEXT_INPUT_NATIVE_KEY_HEIGHT - icon_get_height(icon) * 2) / 2,
+                    icon,
+                    2);
+                continue;
+            }
+
+            if(selected) {
+                canvas_draw_rbox(
+                    canvas,
+                    x - 4,
+                    cell_y,
+                    TEXT_INPUT_NATIVE_KEY_WIDTH,
+                    TEXT_INPUT_NATIVE_KEY_HEIGHT,
+                    4);
+                canvas_set_color(canvas, ColorWhite);
+            }
+            canvas_draw_glyph(
+                canvas,
+                x,
+                baseline,
+                uppercase ? char_to_uppercase(keys[column].text) : keys[column].text);
+        }
+    }
+
+    if(model->validator_message_visible) {
+        canvas_set_font(canvas, FontSecondary);
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_rbox(canvas, 16, 16, canvas_width(canvas) - 32, canvas_height(canvas) - 32, 6);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_draw_rframe(
+            canvas, 16, 16, canvas_width(canvas) - 32, canvas_height(canvas) - 32, 6);
+        canvas_draw_rframe(
+            canvas, 17, 17, canvas_width(canvas) - 34, canvas_height(canvas) - 34, 5);
+        canvas_draw_icon_zoom(canvas, 24, 64, &I_WarningDolphin_45x42, 2);
+        elements_multiline_text(canvas, 122, 44, furi_string_get_cstr(model->validator_text));
+        canvas_set_font(canvas, FontKeyboard);
+    }
+}
+
 static void text_input_view_draw_callback(Canvas* canvas, void* _model) {
     TextInputModel* model = _model;
+    if(canvas_width(canvas) >= CANVAS_NATIVE_WIDTH) {
+        text_input_view_draw_native(canvas, model);
+        return;
+    }
     uint8_t text_length = model->text_buffer ? strlen(model->text_buffer) : 0;
     uint8_t needed_string_width = canvas_width(canvas) - 8;
     uint8_t start_pos = 4;
@@ -606,6 +748,7 @@ TextInput* text_input_alloc(void) {
     view_allocate_model(text_input->view, ViewModelTypeLocking, sizeof(TextInputModel));
     view_set_draw_callback(text_input->view, text_input_view_draw_callback);
     view_set_input_callback(text_input->view, text_input_view_input_callback);
+    view_set_native(text_input->view, true);
 
     text_input->timer = furi_timer_alloc(text_input_timer_callback, FuriTimerTypeOnce, text_input);
 

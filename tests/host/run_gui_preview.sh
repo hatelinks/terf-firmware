@@ -35,6 +35,9 @@ ${CC:-cc} -std=gnu11 -O1 -g -w -fsanitize=address,undefined -DPERF_OVERLAY_DISAB
     "$REPO/components/gui/elements.c" \
     "$REPO/components/gui/modules/submenu.c" \
     "$REPO/components/gui/modules/variable_item_list.c" \
+    "$REPO/components/gui/modules/dialog_ex.c" \
+    "$REPO/components/gui/modules/popup.c" \
+    "$REPO/components/gui/modules/text_input.c" \
     "$REPO/components/furi/core/furi_string.c" \
     "$REPO/components/assets/assets_icons.c" \
     "$REPO/tests/host/gui_preview/preview_host.c" \

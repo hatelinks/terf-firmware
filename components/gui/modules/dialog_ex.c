@@ -33,11 +33,69 @@ typedef struct {
     FuriString* right_text;
 } DialogExModel;
 
+/* Applications place dialog content in 128x64 coordinates. On the native
+ * canvas the anchors are spread over the panel; text keeps its native size
+ * and icons are doubled. */
+static int32_t dialog_ex_native_x(int32_t x) {
+    return x * CANVAS_NATIVE_WIDTH / 128;
+}
+
+static int32_t dialog_ex_native_y(int32_t y) {
+    return y * CANVAS_NATIVE_HEIGHT / 64;
+}
+
+static void dialog_ex_draw_buttons(Canvas* canvas, const DialogExModel* model) {
+    if(furi_string_size(model->left_text)) {
+        elements_button_left(canvas, furi_string_get_cstr(model->left_text));
+    }
+
+    if(furi_string_size(model->center_text)) {
+        elements_button_center(canvas, furi_string_get_cstr(model->center_text));
+    }
+
+    if(furi_string_size(model->right_text)) {
+        elements_button_right(canvas, furi_string_get_cstr(model->right_text));
+    }
+}
+
 static void dialog_ex_view_draw_callback(Canvas* canvas, void* _model) {
     DialogExModel* model = _model;
 
     // Prepare canvas
     canvas_set_color(canvas, ColorBlack);
+
+    if(canvas_width(canvas) >= CANVAS_NATIVE_WIDTH) {
+        if(model->icon.icon != NULL) {
+            canvas_draw_icon_zoom(
+                canvas,
+                dialog_ex_native_x(model->icon.x),
+                dialog_ex_native_y(model->icon.y),
+                model->icon.icon,
+                2);
+        }
+        canvas_set_font(canvas, FontPrimary);
+        if(furi_string_size(model->header.text)) {
+            elements_multiline_text_aligned(
+                canvas,
+                dialog_ex_native_x(model->header.x),
+                dialog_ex_native_y(model->header.y),
+                model->header.horizontal,
+                model->header.vertical,
+                furi_string_get_cstr(model->header.text));
+        }
+        canvas_set_font(canvas, FontSecondary);
+        if(furi_string_size(model->text.text)) {
+            elements_multiline_text_aligned(
+                canvas,
+                dialog_ex_native_x(model->text.x),
+                dialog_ex_native_y(model->text.y),
+                model->text.horizontal,
+                model->text.vertical,
+                furi_string_get_cstr(model->text.text));
+        }
+        dialog_ex_draw_buttons(canvas, model);
+        return;
+    }
 
     if(model->icon.icon != NULL) {
         canvas_draw_icon(canvas, model->icon.x, model->icon.y, model->icon.icon);
@@ -67,18 +125,7 @@ static void dialog_ex_view_draw_callback(Canvas* canvas, void* _model) {
             furi_string_get_cstr(model->text.text));
     }
 
-    // Draw buttons
-    if(furi_string_size(model->left_text)) {
-        elements_button_left(canvas, furi_string_get_cstr(model->left_text));
-    }
-
-    if(furi_string_size(model->center_text)) {
-        elements_button_center(canvas, furi_string_get_cstr(model->center_text));
-    }
-
-    if(furi_string_size(model->right_text)) {
-        elements_button_right(canvas, furi_string_get_cstr(model->right_text));
-    }
+    dialog_ex_draw_buttons(canvas, model);
 }
 
 static bool dialog_ex_view_input_callback(InputEvent* event, void* context) {
@@ -149,6 +196,7 @@ DialogEx* dialog_ex_alloc(void) {
     view_allocate_model(dialog_ex->view, ViewModelTypeLocking, sizeof(DialogExModel));
     view_set_draw_callback(dialog_ex->view, dialog_ex_view_draw_callback);
     view_set_input_callback(dialog_ex->view, dialog_ex_view_input_callback);
+    view_set_native(dialog_ex->view, true);
     view_set_input_mode(dialog_ex->view, ViewInputModeLeftRight);
     with_view_model(
         dialog_ex->view,

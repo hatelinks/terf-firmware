@@ -65,6 +65,32 @@ void furi_hal_light_refresh(void);
 /** Number of WS2812 pixels on this board (0 if no addressable ring). */
 uint16_t furi_hal_light_pixel_count(void);
 
+/* ---- Light policy ----
+ *
+ * The user's settings are a hard limit for every app: the ring switch and
+ * ring brightness scale all RGB writes, and the backlight never goes above
+ * the brightness setting (with Night Shift applied). The values are read
+ * live, so changes apply at once. NULL leaves that limit off.
+ *
+ * The notification service drives the ring and backlight itself and
+ * applies the settings on its own, so it writes through the _system calls.
+ */
+
+/** Point the policy at the stored settings. */
+void furi_hal_light_policy_bind(
+    const volatile bool* ring_enabled,
+    const volatile float* ring_brightness,
+    const volatile float* backlight_brightness,
+    const volatile float* backlight_night_shift);
+
+/** Backlight ceiling (0-255) the policy allows right now. */
+uint8_t furi_hal_light_policy_backlight_max(void);
+
+/** System writes that bypass the policy (notification service only). */
+void furi_hal_light_set_backlight_system(uint8_t value);
+void furi_hal_light_set_rgb_all_system(uint8_t r, uint8_t g, uint8_t b);
+void furi_hal_light_set_pixel_system(uint16_t idx, uint8_t r, uint8_t g, uint8_t b);
+
 #ifdef __cplusplus
 }
 #endif

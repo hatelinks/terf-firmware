@@ -41,6 +41,48 @@ static led_strip_handle_t led_strip = NULL;
 static uint8_t led_r = 0, led_g = 0, led_b = 0;
 #endif
 
+/* ---- Light policy ---- */
+
+static const volatile bool* policy_ring_enabled = NULL;
+static const volatile float* policy_ring_brightness = NULL;
+static const volatile float* policy_backlight = NULL;
+static const volatile float* policy_night_shift = NULL;
+
+static inline float policy_clamp01(float v) {
+    if(!(v > 0.0f)) return 0.0f;
+    return v > 1.0f ? 1.0f : v;
+}
+
+void furi_hal_light_policy_bind(
+    const volatile bool* ring_enabled,
+    const volatile float* ring_brightness,
+    const volatile float* backlight_brightness,
+    const volatile float* backlight_night_shift) {
+    policy_ring_enabled = ring_enabled;
+    policy_ring_brightness = ring_brightness;
+    policy_backlight = backlight_brightness;
+    policy_night_shift = backlight_night_shift;
+}
+
+uint8_t furi_hal_light_policy_backlight_max(void) {
+    float v = policy_backlight ? policy_clamp01(*policy_backlight) : 1.0f;
+    if(policy_night_shift) v *= policy_clamp01(*policy_night_shift);
+    return (uint8_t)(v * 255.0f + 0.5f);
+}
+
+/* Ring gain in Q8 for app writes: 0 when the ring is switched off, else the
+ * brightness setting with the same cubic curve the ambient light uses. */
+static uint16_t furi_hal_light_policy_ring_q8(void) {
+    if(policy_ring_enabled && !*policy_ring_enabled) return 0;
+    if(!policy_ring_brightness) return 256;
+    const float k = policy_clamp01(*policy_ring_brightness);
+    return (uint16_t)(k * k * k * 256.0f + 0.5f);
+}
+
+static inline uint8_t policy_scale(uint8_t v, uint16_t q8) {
+    return (uint8_t)(((uint16_t)v * q8) >> 8);
+}
+
 static uint32_t furi_hal_light_backlight_duty_from_value(uint8_t value) {
 #if BOARD_LCD_BL_ACTIVE_LOW
     /* Active-low backlight (e.g. P-channel high-side switch) */
@@ -159,19 +201,23 @@ void furi_hal_light_init(void) {
 #endif
 }
 
+void furi_hal_light_set_backlight_system(uint8_t value) {
+    ledc_set_duty(
+        BACKLIGHT_LEDC_SPEED, BACKLIGHT_LEDC_CHANNEL, furi_hal_light_backlight_duty_from_value(value));
+    ledc_update_duty(BACKLIGHT_LEDC_SPEED, BACKLIGHT_LEDC_CHANNEL);
+}
+
 void furi_hal_light_set(Light light, uint8_t value) {
     if(light & LightBacklight) {
-        ledc_set_duty(
-            BACKLIGHT_LEDC_SPEED,
-            BACKLIGHT_LEDC_CHANNEL,
-            furi_hal_light_backlight_duty_from_value(value));
-        ledc_update_duty(BACKLIGHT_LEDC_SPEED, BACKLIGHT_LEDC_CHANNEL);
+        const uint8_t max = furi_hal_light_policy_backlight_max();
+        furi_hal_light_set_backlight_system(value > max ? max : value);
     }
 #ifdef BOARD_PIN_WS2812_DATA
+    const uint8_t v = policy_scale(value, furi_hal_light_policy_ring_q8());
     bool rgb_changed = false;
-    if(light & LightRed)   { led_r = value; rgb_changed = true; }
-    if(light & LightGreen) { led_g = value; rgb_changed = true; }
-    if(light & LightBlue)  { led_b = value; rgb_changed = true; }
+    if(light & LightRed)   { led_r = v; rgb_changed = true; }
+    if(light & LightGreen) { led_g = v; rgb_changed = true; }
+    if(light & LightBlue)  { led_b = v; rgb_changed = true; }
     if(rgb_changed) furi_hal_light_ws2812_push();
 #endif
 }
@@ -195,7 +241,7 @@ void furi_hal_light_sequence(const char* sequence) {
 }
 
 #ifdef BOARD_PIN_WS2812_DATA
-void furi_hal_light_set_rgb_all(uint8_t r, uint8_t g, uint8_t b) {
+void furi_hal_light_set_rgb_all_system(uint8_t r, uint8_t g, uint8_t b) {
     led_r = r; led_g = g; led_b = b;
     if(!led_strip) return;
     for(uint16_t i = 0; i < BOARD_WS2812_LED_COUNT; i++) {
@@ -204,9 +250,20 @@ void furi_hal_light_set_rgb_all(uint8_t r, uint8_t g, uint8_t b) {
     led_strip_refresh(led_strip);
 }
 
-void furi_hal_light_set_pixel(uint16_t idx, uint8_t r, uint8_t g, uint8_t b) {
+void furi_hal_light_set_pixel_system(uint16_t idx, uint8_t r, uint8_t g, uint8_t b) {
     if(!led_strip || idx >= BOARD_WS2812_LED_COUNT) return;
     led_strip_set_pixel(led_strip, idx, r, g, b);
+}
+
+void furi_hal_light_set_rgb_all(uint8_t r, uint8_t g, uint8_t b) {
+    const uint16_t q8 = furi_hal_light_policy_ring_q8();
+    furi_hal_light_set_rgb_all_system(
+        policy_scale(r, q8), policy_scale(g, q8), policy_scale(b, q8));
+}
+
+void furi_hal_light_set_pixel(uint16_t idx, uint8_t r, uint8_t g, uint8_t b) {
+    const uint16_t q8 = furi_hal_light_policy_ring_q8();
+    furi_hal_light_set_pixel_system(idx, policy_scale(r, q8), policy_scale(g, q8), policy_scale(b, q8));
 }
 
 void furi_hal_light_refresh(void) {
@@ -218,6 +275,12 @@ uint16_t furi_hal_light_pixel_count(void) {
     return BOARD_WS2812_LED_COUNT;
 }
 #else
+void furi_hal_light_set_rgb_all_system(uint8_t r, uint8_t g, uint8_t b) {
+    (void)r; (void)g; (void)b;
+}
+void furi_hal_light_set_pixel_system(uint16_t idx, uint8_t r, uint8_t g, uint8_t b) {
+    (void)idx; (void)r; (void)g; (void)b;
+}
 void furi_hal_light_set_rgb_all(uint8_t r, uint8_t g, uint8_t b) {
     (void)r; (void)g; (void)b;
 }

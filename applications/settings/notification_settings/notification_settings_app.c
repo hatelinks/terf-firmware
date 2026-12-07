@@ -319,6 +319,15 @@ const uint32_t led_color_value[LED_COLOR_COUNT] = {
     0x008F00FF, /* Purple — #8F00FF */
 };
 
+static void led_ring_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, index ? "ON" : "OFF");
+    app->notification->settings.led_ring_enabled = index == 1;
+    notification_apply_led_color(app->notification);
+    notification_message_save_settings(app->notification);
+}
+
 static void led_color_changed(VariableItem* item) {
     NotificationAppSettings* app = variable_item_get_context(item);
     uint8_t index = variable_item_get_current_value_index(item);
@@ -837,6 +846,12 @@ static void build_settings_list(NotificationAppSettings* app) {
      * (furi_hal_light_pixel_count() > 0). Boards without a ring (Waveshare
      * C6 1.9, C6 1.47) get a clean menu with no inert sliders. */
     if(furi_hal_light_pixel_count() > 0) {
+    /* Master switch: OFF keeps the ring dark for every app too. */
+    item = variable_item_list_add(app->variable_item_list, "LED Ring", 2, led_ring_changed, app);
+    variable_item_set_current_value_index(item, app->notification->settings.led_ring_enabled ? 1 : 0);
+    variable_item_set_current_value_text(
+        item, app->notification->settings.led_ring_enabled ? "ON" : "OFF");
+
     /* RGB LED ring color (T-Embed Plus WS2812). Pick the preset that matches
      * the saved settings.led_color, falling back to "Off" if no match. */
     item = variable_item_list_add(

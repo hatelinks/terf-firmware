@@ -216,6 +216,12 @@ Canvas* gui_direct_draw_acquire(Gui* gui);
  */
 void gui_direct_draw_release(Gui* gui);
 
+/** Stop the boot console and let the GUI present its first frame.
+ *
+ * Call once from the boot thread when the services are up.
+ */
+void gui_boot_console_finish(void);
+
 #ifdef __cplusplus
 }
 #endif

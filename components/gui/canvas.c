@@ -1,4 +1,5 @@
 #include "canvas_i.h"
+#include "boot_console.h"
 #include "canvas_surface.h"
 
 #include <momentum/asset_packs.h>
@@ -271,6 +272,7 @@ void canvas_reset(Canvas* canvas) {
 
 void canvas_commit(Canvas* canvas) {
     furi_check(canvas);
+    if(boot_console_is_active()) return;
     if(canvas->native) {
         canvas_commit_native(canvas);
         return;

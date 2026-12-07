@@ -10,7 +10,10 @@
 #include <esp_heap_caps.h>
 #include <esp_rom_uart.h>
 #include <esp_ota_ops.h>
+#include <esp_app_desc.h>
 #include <perf_probe.h>
+#include <gui/gui.h>
+#include <gui/boot_console.h>
 
 static const char* TAG = "Main";
 
@@ -152,6 +155,9 @@ void app_main(void) {
     furi_hal_init_early();
     furi_hal_init();
     flipper_init();
+    boot_console_start(NULL);
+    boot_console_print(BootConsoleLevelInfo, "terf %s", esp_app_get_description()->version);
+    boot_console_print(BootConsoleLevelOk, "hal ready");
     log_registry_snapshot();
 
     for(size_t i = 0; i < FLIPPER_SERVICES_COUNT; i++) {
@@ -171,6 +177,7 @@ void app_main(void) {
         }
         furi_thread_set_appid(thread, FLIPPER_SERVICES[i].appid);
         furi_thread_start(thread);
+        boot_console_print(BootConsoleLevelDetail, "start %s", FLIPPER_SERVICES[i].name);
 
         if(FLIPPER_SERVICES[i].appid &&
            strcmp(FLIPPER_SERVICES[i].appid, RECORD_STORAGE) == 0) {
@@ -183,6 +190,7 @@ void app_main(void) {
             // record here waits for that point and loads settings before desktop starts.
             momentum_settings_load();
             name_generator_set_prefix_after(momentum_settings.file_naming_prefix_after);
+            boot_console_print(BootConsoleLevelOk, "storage ready");
             /* Do not scan and decode a complete SD asset pack on the boot
              * thread. On ESP32 this can take seconds and consumes PSRAM while
              * the desktop is still black; the same pressure makes SD FAPs
@@ -196,6 +204,10 @@ void app_main(void) {
     for(size_t i = 0; i < FLIPPER_ON_SYSTEM_START_COUNT; i++) {
         FLIPPER_ON_SYSTEM_START[i]();
     }
+
+    boot_console_print(
+        BootConsoleLevelOk, "%u services ready", (unsigned)FLIPPER_SERVICES_COUNT);
+    gui_boot_console_finish();
 
     perf_mark("services_ready");
     perf_arm_menu_mark();

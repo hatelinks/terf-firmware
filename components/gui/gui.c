@@ -1,4 +1,5 @@
 #include "gui_i.h"
+#include "boot_console.h"
 #include <string.h>
 #include <assets_icons.h>
 #include <momentum/settings.h>
@@ -37,6 +38,15 @@ size_t gui_active_view_port_count(Gui* gui, GuiLayer layer) {
     gui_unlock(gui);
 
     return ret;
+}
+
+void gui_boot_console_finish(void) {
+    boot_console_finish();
+    if(furi_record_exists(RECORD_GUI)) {
+        Gui* gui = furi_record_open(RECORD_GUI);
+        gui_update(gui);
+        furi_record_close(RECORD_GUI);
+    }
 }
 
 void gui_update(Gui* gui) {
@@ -313,6 +323,8 @@ static void gui_redraw(Gui* gui) {
 
     do {
         if(gui->direct_draw) break;
+        /* The boot console owns the screen until the system is up. */
+        if(boot_console_is_active()) break;
 
         ViewPort* native_view_port = gui_native_view_port(gui);
         gui->native_frame = canvas_set_native(gui->canvas, native_view_port != NULL);

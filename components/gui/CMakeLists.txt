@@ -3,6 +3,7 @@ idf_component_register(
         "gui.c"
         "canvas.c"
         "canvas_surface.c"
+        "boot_console.c"
         "icon.c"
         "icon_animation.c"
         "elements.c"

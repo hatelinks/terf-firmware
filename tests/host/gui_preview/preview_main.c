@@ -7,7 +7,11 @@
 
 #include <boot_console.h>
 
+#include <assets_icons.h>
+#include <modules/dialog_ex.h>
+#include <modules/popup.h>
 #include <modules/submenu.h>
+#include <modules/text_input.h>
 #include <modules/variable_item_list.h>
 
 #include "preview_host.h"
@@ -281,6 +285,38 @@ int main(int argc, char** argv) {
     preview_view_draw(canvas, variable_item_list_get_view(list));
     preview_save(out(dir, "settings_list"));
     variable_item_list_free(list);
+
+    // Dialogs keep the positions applications give in 128x64 coordinates.
+    DialogEx* dialog = dialog_ex_alloc();
+    dialog_ex_set_header(dialog, "Delete the file?", 64, 0, AlignCenter, AlignTop);
+    dialog_ex_set_text(
+        dialog, "garage_door.sub\nThis cannot be undone", 64, 32, AlignCenter, AlignCenter);
+    dialog_ex_set_left_button_text(dialog, "Cancel");
+    dialog_ex_set_center_button_text(dialog, "Info");
+    dialog_ex_set_right_button_text(dialog, "Delete");
+    preview_view_draw(canvas, dialog_ex_get_view(dialog));
+    preview_save(out(dir, "dialog"));
+    dialog_ex_free(dialog);
+
+    Popup* popup = popup_alloc();
+    popup_set_icon(popup, 4, 20, &I_Lock_7x8);
+    popup_set_header(popup, "Saved", 64, 20, AlignCenter, AlignBottom);
+    popup_set_text(popup, "The signal is stored\non the SD card", 64, 40, AlignCenter, AlignCenter);
+    preview_view_draw(canvas, popup_get_view(popup));
+    preview_save(out(dir, "popup"));
+    popup_free(popup);
+
+    static char text_buffer[32] = "garage_door";
+    TextInput* text_input = text_input_alloc();
+    text_input_set_header_text(text_input, "Name the signal");
+    text_input_set_result_callback(
+        text_input, NULL, NULL, text_buffer, sizeof(text_buffer), false);
+    preview_view_draw(canvas, text_input_get_view(text_input));
+    preview_save(out(dir, "keyboard"));
+    preview_view_key(text_input_get_view(text_input), InputKeyDown);
+    preview_view_draw(canvas, text_input_get_view(text_input));
+    assert(preview_last_sent_pixels() < CANVAS_NATIVE_WIDTH * CANVAS_NATIVE_HEIGHT / 3);
+    text_input_free(text_input);
 
     // Boot console: brief shows milestones, full scrolls through every line.
     boot_console_start(NULL);

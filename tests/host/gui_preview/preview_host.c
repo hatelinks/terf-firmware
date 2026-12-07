@@ -8,6 +8,7 @@
 #include <string.h>
 
 #include <canvas_i.h>
+#include <icon_i.h>
 #include <furi_hal.h>
 #include <furi_hal_display_mono.h>
 #include <momentum/settings.h>

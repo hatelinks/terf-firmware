@@ -32,12 +32,55 @@ typedef struct {
     IconElement icon;
 } PopupModel;
 
+/* Applications place dialog content in 128x64 coordinates. On the native
+ * canvas the anchors are spread over the panel; text keeps its native size
+ * and icons are doubled. */
+static int32_t popup_native_x(int32_t x) {
+    return x * CANVAS_NATIVE_WIDTH / 128;
+}
+
+static int32_t popup_native_y(int32_t y) {
+    return y * CANVAS_NATIVE_HEIGHT / 64;
+}
+
 static void popup_view_draw_callback(Canvas* canvas, void* _model) {
     PopupModel* model = _model;
 
     // Prepare canvas
     canvas_clear(canvas);
     canvas_set_color(canvas, ColorBlack);
+
+    if(canvas_width(canvas) >= CANVAS_NATIVE_WIDTH) {
+        if(model->icon.icon != NULL) {
+            canvas_draw_icon_zoom(
+                canvas,
+                popup_native_x(model->icon.x),
+                popup_native_y(model->icon.y),
+                model->icon.icon,
+                2);
+        }
+        if(model->header.text != NULL) {
+            canvas_set_font(canvas, FontPrimary);
+            elements_multiline_text_aligned(
+                canvas,
+                popup_native_x(model->header.x),
+                popup_native_y(model->header.y),
+                model->header.horizontal,
+                model->header.vertical,
+                model->header.text);
+        }
+        if(model->text.text != NULL) {
+            canvas_set_font(canvas, FontSecondary);
+            elements_multiline_text_aligned(
+                canvas,
+                popup_native_x(model->text.x),
+                popup_native_y(model->text.y),
+                model->text.horizontal,
+                model->text.vertical,
+                model->text.text);
+        }
+        return;
+    }
 
     if(model->icon.icon != NULL) {
         canvas_draw_icon(canvas, model->icon.x, model->icon.y, model->icon.icon);
@@ -118,6 +161,7 @@ Popup* popup_alloc(void) {
     view_allocate_model(popup->view, ViewModelTypeLocking, sizeof(PopupModel));
     view_set_draw_callback(popup->view, popup_view_draw_callback);
     view_set_input_callback(popup->view, popup_view_input_callback);
+    view_set_native(popup->view, true);
     view_set_enter_callback(popup->view, popup_start_timer);
     view_set_exit_callback(popup->view, popup_stop_timer);
 

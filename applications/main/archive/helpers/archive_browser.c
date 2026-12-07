@@ -130,13 +130,15 @@ void archive_update_offset(ArchiveBrowserView* browser) {
         browser->view,
         ArchiveBrowserViewModel * model,
         {
-            uint16_t bounds = model->item_cnt > 3 ? 2 : model->item_cnt;
+            const int32_t rows = archive_list_rows(model);
+            uint16_t bounds = model->item_cnt > (uint32_t)(rows - 1) ? 2 : model->item_cnt;
 
-            if((model->item_cnt > 3u) && (model->item_idx >= ((int32_t)model->item_cnt - 1))) {
-                model->list_offset = model->item_idx - 3;
-            } else if(model->list_offset < model->item_idx - bounds) {
+            if((model->item_cnt > (uint32_t)(rows - 1)) &&
+               (model->item_idx >= ((int32_t)model->item_cnt - 1))) {
+                model->list_offset = model->item_idx - (rows - 1);
+            } else if(model->list_offset < model->item_idx - (int32_t)(bounds + rows - 4)) {
                 model->list_offset =
-                    CLAMP(model->item_idx - 2, (int32_t)model->item_cnt - bounds, 0);
+                    CLAMP(model->item_idx - (rows - 2), (int32_t)model->item_cnt - bounds, 0);
             } else if(model->list_offset > model->item_idx - bounds) {
                 model->list_offset =
                     CLAMP(model->item_idx - 1, (int32_t)model->item_cnt - bounds, 0);

@@ -117,7 +117,13 @@ typedef struct {
     size_t scroll_counter;
 
     uint32_t button_held_for_ticks;
+    bool native; // drawn on the 320x170 canvas
 } ArchiveBrowserViewModel;
+
+/** List rows visible in the current layout. */
+static inline uint32_t archive_list_rows(const ArchiveBrowserViewModel* model) {
+    return model->native ? 6u : 4u;
+}
 
 void archive_browser_set_callback(
     ArchiveBrowserView* browser,

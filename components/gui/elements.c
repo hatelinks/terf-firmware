@@ -160,8 +160,43 @@ void elements_frame(Canvas* canvas, int32_t x, int32_t y, size_t width, size_t h
     canvas_draw_dot(canvas, x + 1, y + 1);
 }
 
+/* Bottom button on the native canvas: the mono shape with doubled icon and
+ * room for the larger font. */
+static void elements_button_native(Canvas* canvas, const char* str, const Icon* icon, Align align) {
+    const int32_t button_height = 22;
+    const int32_t pad = 6;
+    const int32_t icon_width = icon_get_width(icon) * 2;
+    const int32_t icon_height = icon_get_height(icon) * 2;
+    const int32_t string_width = canvas_string_width(canvas, str);
+    const int32_t button_width = pad + icon_width + pad + string_width + pad;
+    const int32_t y = canvas_height(canvas) - button_height;
+    const int32_t x = align == AlignLeft  ? 0 :
+                      align == AlignRight ? (int32_t)canvas_width(canvas) - button_width :
+                                            ((int32_t)canvas_width(canvas) - button_width) / 2;
+
+    canvas_draw_rbox(canvas, x, y, button_width, button_height + 6, 5);
+    canvas_invert_color(canvas);
+    const int32_t icon_y = y + (button_height - icon_height) / 2;
+    if(align == AlignRight) {
+        canvas_draw_str(canvas, x + pad, y + button_height - 6, str);
+        canvas_draw_icon_zoom(canvas, x + button_width - pad - icon_width, icon_y, icon, 2);
+    } else {
+        canvas_draw_icon_zoom(canvas, x + pad, icon_y, icon, 2);
+        canvas_draw_str(canvas, x + pad + icon_width + pad, y + button_height - 6, str);
+    }
+    canvas_invert_color(canvas);
+}
+
+static bool elements_on_native(Canvas* canvas) {
+    return canvas_width(canvas) >= CANVAS_NATIVE_WIDTH;
+}
+
 void elements_button_left(Canvas* canvas, const char* str) {
     furi_check(canvas);
+    if(elements_on_native(canvas)) {
+        elements_button_native(canvas, str, &I_ButtonLeft_4x7, AlignLeft);
+        return;
+    }
 
     const size_t button_height = 12;
     const size_t vertical_offset = 3;
@@ -190,6 +225,10 @@ void elements_button_left(Canvas* canvas, const char* str) {
 
 void elements_button_right(Canvas* canvas, const char* str) {
     furi_check(canvas);
+    if(elements_on_native(canvas)) {
+        elements_button_native(canvas, str, &I_ButtonRight_4x7, AlignRight);
+        return;
+    }
 
     const size_t button_height = 12;
     const size_t vertical_offset = 3;
@@ -282,6 +321,10 @@ void elements_button_down(Canvas* canvas, const char* str) {
 
 void elements_button_center(Canvas* canvas, const char* str) {
     furi_check(canvas);
+    if(elements_on_native(canvas)) {
+        elements_button_native(canvas, str, &I_ButtonCenter_7x7, AlignCenter);
+        return;
+    }
 
     const size_t button_height = 12;
     const size_t vertical_offset = 3;

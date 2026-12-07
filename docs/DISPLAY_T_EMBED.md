@@ -75,6 +75,12 @@ gets the full screen without changes:
 | `Submenu` | six rows (five with a header) |
 | `VariableItemList` | six rows (five with a header) |
 | `FileBrowser` | seven rows, icons doubled |
+| `DialogEx`, `Popup` | positions given in 128x64 are spread over the panel, icons doubled |
+| `TextInput` | keyboard over the full width |
+| bottom buttons (`elements_button_left/center/right`) | taller, icons doubled |
+
+The archive browser has a native layout of its own: tab bar, six rows and the
+action menu as a panel on the right.
 
 Each of them picks the layout from the canvas it is given, so it still draws
 correctly at 128x64. Rotated lists and the other menu styles stay on the

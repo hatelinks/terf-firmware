@@ -17,7 +17,6 @@ Applications for factory testing the Flipper.
 - `unit_tests`          - Unit tests
 - `usb_mouse`           - USB HID test
 - `usb_test`            - Other USB tests
-- `vibro_test`          - Vibro test
 
 
 ## main
@@ -67,7 +66,6 @@ Small applications providing configuration for basic firmware and its services.
 - `power_settings_app`  - Basic power options
 - `storage_settings`    - Storage settings app
 - `system`              - System settings
-- `input_settings_app`  - Basic input options
 
 
 ## system

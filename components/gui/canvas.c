@@ -738,6 +738,90 @@ void canvas_draw_icon(Canvas* canvas, int32_t x, int32_t y, const Icon* icon) {
         IconRotation0);
 }
 
+/* XBM rows, least significant bit first. Runs of set pixels become boxes. */
+static void canvas_draw_xbm_zoom(
+    u8g2_t* u8g2,
+    int32_t x,
+    int32_t y,
+    size_t width,
+    size_t height,
+    uint8_t zoom,
+    const uint8_t* bitmap) {
+    const size_t stride = (width + 7) / 8;
+    for(size_t row = 0; row < height; row++) {
+        const uint8_t* line = &bitmap[row * stride];
+        size_t col = 0;
+        while(col < width) {
+            if(!(line[col / 8] & (1u << (col % 8)))) {
+                col++;
+                continue;
+            }
+            size_t end = col + 1;
+            while(end < width && (line[end / 8] & (1u << (end % 8)))) end++;
+            u8g2_DrawBox(u8g2, x + col * zoom, y + row * zoom, (end - col) * zoom, zoom);
+            col = end;
+        }
+    }
+}
+
+void canvas_draw_icon_zoom(Canvas* canvas, int32_t x, int32_t y, const Icon* icon, uint8_t zoom) {
+    furi_check(canvas);
+    furi_check(icon);
+    furi_check(zoom);
+
+    uint8_t* icon_data = NULL;
+    icon = asset_packs_swap_icon(icon);
+    compress_icon_decode(canvas->compress_icon, icon_get_frame_data(icon, 0), &icon_data);
+    canvas_draw_xbm_zoom(
+        canvas->active,
+        x + canvas->offset_x,
+        y + canvas->offset_y,
+        icon_get_width(icon),
+        icon_get_height(icon),
+        zoom,
+        icon_data);
+}
+
+void canvas_draw_bitmap_zoom(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    size_t width,
+    size_t height,
+    const uint8_t* compressed_bitmap_data,
+    uint8_t zoom) {
+    furi_check(canvas);
+    furi_check(zoom);
+
+    uint8_t* bitmap_data = NULL;
+    compress_icon_decode(canvas->compress_icon, compressed_bitmap_data, &bitmap_data);
+    canvas_draw_xbm_zoom(
+        canvas->active, x + canvas->offset_x, y + canvas->offset_y, width, height, zoom, bitmap_data);
+}
+
+void canvas_draw_icon_animation_zoom(
+    Canvas* canvas,
+    int32_t x,
+    int32_t y,
+    IconAnimation* icon_animation,
+    uint8_t zoom) {
+    furi_check(canvas);
+    furi_check(icon_animation);
+    furi_check(zoom);
+
+    uint8_t* icon_data = NULL;
+    compress_icon_decode(
+        canvas->compress_icon, icon_animation_get_data(icon_animation), &icon_data);
+    canvas_draw_xbm_zoom(
+        canvas->active,
+        x + canvas->offset_x,
+        y + canvas->offset_y,
+        icon_animation_get_width(icon_animation),
+        icon_animation_get_height(icon_animation),
+        zoom,
+        icon_data);
+}
+
 void canvas_draw_dot(Canvas* canvas, int32_t x, int32_t y) {
     furi_check(canvas);
     x += canvas->offset_x;

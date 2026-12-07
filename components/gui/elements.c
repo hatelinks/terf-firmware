@@ -126,21 +126,23 @@ void elements_scrollbar(Canvas* canvas, size_t pos, size_t total) {
 
     size_t width = canvas_width(canvas);
     size_t height = canvas_height(canvas);
+    // Wider on the native canvas, where a 3 pixel bar is hard to see
+    const size_t bar = width >= CANVAS_NATIVE_WIDTH ? 5 : 3;
 
     // prevent overflows
     canvas_set_color(canvas, ColorWhite);
-    canvas_draw_box(canvas, width - 3, 0, 3, height);
+    canvas_draw_box(canvas, width - bar, 0, bar, height);
 
     // dot line
     canvas_set_color(canvas, ColorBlack);
     for(size_t i = 0; i < height; i += 2) {
-        canvas_draw_dot(canvas, width - 2, i);
+        canvas_draw_dot(canvas, width - bar / 2 - 1, i);
     }
 
     // Position block
     if(total) {
         float block_h = ((float)height) / total;
-        canvas_draw_box(canvas, width - 3, block_h * pos, 3, MAX(block_h, 1));
+        canvas_draw_box(canvas, width - bar, block_h * pos, bar, MAX(block_h, 1));
     }
 }
 

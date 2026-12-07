@@ -7,7 +7,11 @@
 
 #include <boot_console.h>
 
+#include <modules/submenu.h>
+#include <modules/variable_item_list.h>
+
 #include "preview_host.h"
+#include "preview_view.h"
 #include "views/desktop_home_draw.h"
 #include "views/desktop_quick_draw.h"
 
@@ -117,6 +121,41 @@ int main(int argc, char** argv) {
     canvas_draw_rframe(canvas, 0, 0, 128, 64, 3);
     canvas_commit(canvas);
     preview_save(out(dir, "compat"));
+
+    // Shared list modules on the native canvas.
+    Submenu* submenu = submenu_alloc();
+    submenu_set_header(submenu, "Sub-GHz");
+    static const char* const submenu_items[] = {
+        "Read", "Read RAW", "Saved", "Add manually", "Frequency analyzer", "Radio settings",
+        "A name far too long to fit on one row of the list, cut at the end"};
+    for(uint32_t i = 0; i < COUNT_OF(submenu_items); i++) {
+        submenu_add_item(submenu, submenu_items[i], i, NULL, NULL);
+    }
+    preview_view_draw(canvas, submenu_get_view(submenu));
+    preview_save(out(dir, "submenu"));
+    preview_view_key(submenu_get_view(submenu), InputKeyDown);
+    preview_view_draw(canvas, submenu_get_view(submenu));
+    assert(preview_last_sent_pixels() > 0);
+    assert(preview_last_sent_pixels() < CANVAS_NATIVE_WIDTH * CANVAS_NATIVE_HEIGHT * 2 / 5);
+    for(int i = 0; i < 5; i++) preview_view_key(submenu_get_view(submenu), InputKeyDown);
+    preview_view_draw(canvas, submenu_get_view(submenu));
+    preview_save(out(dir, "submenu_end"));
+    submenu_free(submenu);
+
+    VariableItemList* list = variable_item_list_alloc();
+    variable_item_list_set_header(list, "Radio settings");
+    static const char* const list_labels[] = {
+        "Frequency", "Modulation", "Hopping", "Bin RAW", "RSSI threshold", "Sound", "Lock keyboard"};
+    static const char* const list_values[] = {
+        "433.92", "AM650", "OFF", "ON", "-72.0", "ON", ""};
+    for(uint32_t i = 0; i < COUNT_OF(list_labels); i++) {
+        VariableItem* item = variable_item_list_add(list, list_labels[i], 3, NULL, NULL);
+        variable_item_set_current_value_index(item, i == 0 ? 0 : 1);
+        variable_item_set_current_value_text(item, list_values[i]);
+    }
+    preview_view_draw(canvas, variable_item_list_get_view(list));
+    preview_save(out(dir, "settings_list"));
+    variable_item_list_free(list);
 
     // Boot console: brief shows milestones, full scrolls through every line.
     boot_console_start(NULL);

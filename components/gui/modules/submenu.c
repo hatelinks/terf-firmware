@@ -83,19 +83,143 @@ typedef struct {
     bool locked_message_visible;
     bool is_vertical;
     bool header_centered;
+    bool native; // drawn on the 320x170 canvas
 } SubmenuModel;
+
+/* Native layout: larger rows, more of them. */
+#define SUBMENU_NATIVE_ITEM_HEIGHT   26
+#define SUBMENU_NATIVE_HEADER_HEIGHT 28
+#define SUBMENU_NATIVE_TOP           7
 
 static void submenu_process_up(Submenu* submenu);
 static void submenu_process_down(Submenu* submenu);
 static void submenu_process_ok(Submenu* submenu, InputType input_type);
 
 static size_t submenu_items_on_screen(SubmenuModel* model) {
-    size_t res = (model->is_vertical) ? 10 : 4;
+    size_t res = (model->is_vertical) ? 10 : (model->native ? 6 : 4);
     return (furi_string_empty(model->header)) ? res : res - 1;
+}
+
+/* Keeps the selected item inside the window after the row count changed. */
+static void submenu_window_fit(SubmenuModel* model) {
+    const size_t items_on_screen = submenu_items_on_screen(model);
+    if(model->position < model->window_position) {
+        model->window_position = model->position;
+    } else if(model->position >= model->window_position + items_on_screen) {
+        model->window_position = model->position - items_on_screen + 1;
+    }
+}
+
+static void submenu_view_draw_native(Canvas* canvas, SubmenuModel* model) {
+    const int32_t item_height = SUBMENU_NATIVE_ITEM_HEIGHT;
+    const size_t item_width = canvas_width(canvas) - 9;
+    const bool has_header = !furi_string_empty(model->header);
+    const int32_t top = has_header ? SUBMENU_NATIVE_HEADER_HEIGHT : SUBMENU_NATIVE_TOP;
+    const size_t items_on_screen = submenu_items_on_screen(model);
+
+    canvas_clear(canvas);
+
+    if(has_header) {
+        canvas_set_font(canvas, FontPrimary);
+        if(model->header_centered) {
+            canvas_draw_str_aligned(
+                canvas,
+                canvas_width(canvas) / 2,
+                21,
+                AlignCenter,
+                AlignBottom,
+                furi_string_get_cstr(model->header));
+        } else {
+            canvas_draw_str(canvas, 8, 21, furi_string_get_cstr(model->header));
+        }
+    }
+
+    canvas_set_font(canvas, FontSecondary);
+
+    size_t position = 0;
+    SubmenuItemArray_it_t it;
+    for(SubmenuItemArray_it(it, model->items); !SubmenuItemArray_end_p(it);
+        SubmenuItemArray_next(it), position++) {
+        const size_t item_position = position - model->window_position;
+        if(item_position >= items_on_screen) continue;
+
+        const SubmenuItem* item = SubmenuItemArray_cref(it);
+        const int32_t y = top + item_position * item_height;
+
+        if(item->is_separator) {
+            canvas_set_color(canvas, ColorBlack);
+            canvas_draw_line(canvas, 8, y + item_height / 2, item_width - 8, y + item_height / 2);
+            continue;
+        }
+
+        if(position == model->position) {
+            canvas_set_color(canvas, ColorBlack);
+            canvas_draw_rbox(canvas, 0, y + 1, item_width, item_height - 2, 5);
+            canvas_set_color(canvas, ColorWhite);
+        } else {
+            canvas_set_color(canvas, ColorBlack);
+        }
+
+        if(item->locked) {
+            canvas_draw_icon_zoom(canvas, item_width - 22, y + 5, &I_Lock_7x8, 2);
+        }
+
+        FuriString* disp_str = furi_string_alloc_set(item->label);
+        elements_string_fit_width(canvas, disp_str, item_width - (item->locked ? 44 : 20));
+        if(item->centered) {
+            canvas_draw_str_aligned(
+                canvas,
+                item_width / 2,
+                y + item_height - 8,
+                AlignCenter,
+                AlignBottom,
+                furi_string_get_cstr(disp_str));
+        } else {
+            canvas_draw_str(canvas, 10, y + item_height - 8, furi_string_get_cstr(disp_str));
+        }
+        furi_string_free(disp_str);
+    }
+
+    elements_scrollbar(canvas, model->position, SubmenuItemArray_size(model->items));
+
+    if(model->locked_message_visible) {
+        const int32_t frame_x = 16;
+        const int32_t frame_y = 16;
+        const size_t frame_width = canvas_width(canvas) - frame_x * 2;
+        const size_t frame_height = canvas_height(canvas) - frame_y * 2;
+
+        canvas_set_color(canvas, ColorWhite);
+        canvas_draw_rbox(canvas, frame_x, frame_y, frame_width, frame_height, 6);
+        canvas_set_color(canvas, ColorBlack);
+        canvas_draw_rframe(canvas, frame_x, frame_y, frame_width, frame_height, 6);
+        canvas_draw_rframe(canvas, frame_x + 1, frame_y + 1, frame_width - 2, frame_height - 2, 5);
+        canvas_draw_icon_zoom(
+            canvas, frame_x + 8, frame_y + frame_height - 6 - 84, &I_WarningDolphin_45x42, 2);
+        canvas_set_font(canvas, FontSecondary);
+        elements_multiline_text_aligned(
+            canvas,
+            frame_x + 98 + (frame_width - 98) / 2,
+            canvas_height(canvas) / 2,
+            AlignCenter,
+            AlignCenter,
+            furi_string_get_cstr(
+                SubmenuItemArray_get(model->items, model->position)->locked_message));
+    }
 }
 
 static void submenu_view_draw_callback(Canvas* canvas, void* _model) {
     SubmenuModel* model = _model;
+
+    /* The layout follows the canvas the frame is actually drawn on. */
+    const bool native = canvas_width(canvas) >= CANVAS_NATIVE_WIDTH && !model->is_vertical;
+    if(model->native != native) {
+        model->native = native;
+        submenu_window_fit(model);
+    }
+    if(native) {
+        submenu_view_draw_native(canvas, model);
+        return;
+    }
 
     const uint8_t item_height = model->is_vertical ? 12 : 16;
     uint8_t item_width = canvas_width(canvas) - 5;
@@ -273,6 +397,7 @@ Submenu* submenu_alloc(void) {
     view_allocate_model(submenu->view, ViewModelTypeLocking, sizeof(SubmenuModel));
     view_set_draw_callback(submenu->view, submenu_view_draw_callback);
     view_set_input_callback(submenu->view, submenu_view_input_callback);
+    view_set_native(submenu->view, true);
 
     submenu->locked_timer = furi_timer_alloc(submenu_timer_callback, FuriTimerTypeOnce, submenu);
 
@@ -284,6 +409,7 @@ Submenu* submenu_alloc(void) {
             model->position = 0;
             model->window_position = 0;
             model->header = furi_string_alloc();
+            model->native = true;
         },
         true);
 
@@ -672,12 +798,15 @@ void submenu_set_orientation(Submenu* submenu, ViewOrientation orientation) {
                              orientation == ViewOrientationVerticalFlip;
 
     view_set_orientation(submenu->view, orientation);
+    /* Rotated lists stay on the 128x64 layer. */
+    view_set_native(submenu->view, !is_vertical);
 
     with_view_model(
         submenu->view,
         SubmenuModel * model,
         {
             model->is_vertical = is_vertical;
+            model->native = !is_vertical;
 
             // Recalculating the position
             // Need if _set_orientation is called after _set_selected_item

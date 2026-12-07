@@ -51,3 +51,29 @@ static inline uint32_t furi_kernel_get_tick_frequency(void) {
 static inline void furi_delay_ms(uint32_t ms) {
     preview_tick += ms;
 }
+
+#include <core/furi_string.h>
+
+typedef enum { FuriTimerTypeOnce, FuriTimerTypePeriodic } FuriTimerType;
+typedef void (*FuriTimerCallback)(void* context);
+static inline FuriTimer* furi_timer_alloc(FuriTimerCallback callback, FuriTimerType type, void* context) {
+    (void)callback;
+    (void)type;
+    (void)context;
+    return (FuriTimer*)calloc(1, 1);
+}
+static inline void furi_timer_free(FuriTimer* timer) {
+    free(timer);
+}
+static inline FuriStatus furi_timer_start(FuriTimer* timer, uint32_t ticks) {
+    (void)timer;
+    (void)ticks;
+    return FuriStatusOk;
+}
+static inline FuriStatus furi_timer_stop(FuriTimer* timer) {
+    (void)timer;
+    return FuriStatusOk;
+}
+static inline uint32_t furi_ms_to_ticks(uint32_t ms) {
+    return ms;
+}

@@ -119,6 +119,45 @@ static void menu_draw_callback(Canvas* canvas, void* _model) {
         FuriString* name = furi_string_alloc();
         switch(momentum_settings.menu_style) {
         case MenuStyleList: {
+            if(canvas_width(canvas) >= CANVAS_NATIVE_WIDTH) {
+                /* Five rows of 34 pixels, the selected one in the middle. */
+                const int32_t row_height = 34;
+                const size_t row_width = canvas_width(canvas) - 9;
+                for(uint8_t i = 0; i < 5; i++) {
+                    const bool selected = i == 2;
+                    const int32_t y = row_height * i;
+                    shift_position = (position + items_count * 2 + i - 2) % items_count;
+                    item = MenuItemArray_get(model->items, shift_position);
+                    if(selected) {
+                        canvas_set_color(canvas, ColorBlack);
+                        canvas_draw_rbox(canvas, 0, y + 1, row_width, row_height - 2, 6);
+                        canvas_set_color(canvas, ColorWhite);
+                    } else {
+                        canvas_set_color(canvas, ColorBlack);
+                    }
+                    const int32_t icon_width = icon_animation_get_width(item->icon) * 2;
+                    const int32_t icon_height = icon_animation_get_height(item->icon) * 2;
+                    canvas_draw_icon_animation_zoom(
+                        canvas,
+                        8 + (28 - icon_width) / 2,
+                        y + (row_height - icon_height) / 2,
+                        item->icon,
+                        2);
+                    canvas_set_font(canvas, selected ? FontPrimary : FontSecondary);
+                    menu_get_name(item, name, false);
+                    elements_scrollable_text_line(
+                        canvas,
+                        46,
+                        y + 23,
+                        row_width - 56,
+                        name,
+                        menu_scroll_counter(model, selected),
+                        false);
+                }
+                canvas_set_color(canvas, ColorBlack);
+                elements_scrollbar(canvas, position, items_count);
+                break;
+            }
             for(uint8_t i = 0; i < 3; i++) {
                 canvas_set_font(canvas, i == 1 ? FontPrimary : FontSecondary);
                 shift_position = (position + items_count + i - 1) % items_count;
@@ -664,6 +703,8 @@ Menu* menu_alloc(void) {
     view_set_input_callback(menu->view, menu_input_callback);
     view_set_enter_callback(menu->view, menu_enter);
     view_set_exit_callback(menu->view, menu_exit);
+    /* The list style has a full screen layout; the others stay 128x64. */
+    view_set_native(menu->view, momentum_settings.menu_style == MenuStyleList);
 
     menu->scroll_timer = furi_timer_alloc(menu_scroll_timer_callback, FuriTimerTypePeriodic, menu);
 

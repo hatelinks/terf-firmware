@@ -7,11 +7,15 @@ OUT_DIR="${1:-${TMPDIR:-/tmp}/gui_preview}"
 BIN="${TMPDIR:-/tmp}/gui_preview_bin"
 U8G2="$REPO/components/u8g2"
 mkdir -p "$OUT_DIR"
-${CC:-cc} -std=gnu11 -O1 -g -fsanitize=address,undefined -DPERF_OVERLAY_DISABLED \
+${CC:-cc} -std=gnu11 -O1 -g -w -fsanitize=address,undefined -DPERF_OVERLAY_DISABLED \
+    '-D_ATTRIBUTE(attrs)=__attribute__(attrs)' \
     -ffunction-sections -fdata-sections -Wl,--gc-sections \
     -I"$REPO/tests/host/gui_preview/stubs" \
     -I"$REPO/tests/host/gui_preview" \
     -I"$REPO/components/gui" \
+    -I"$REPO/components/furi" \
+    -I"$REPO/components/input" \
+    -I"$REPO/components/assets" \
     -I"$REPO/components" \
     -I"$REPO/components/u8g2" \
     -I"$REPO/components/mlib" \
@@ -28,8 +32,14 @@ ${CC:-cc} -std=gnu11 -O1 -g -fsanitize=address,undefined -DPERF_OVERLAY_DISABLED
     "$U8G2/u8x8_setup.c" \
     "$REPO/applications/services/desktop/views/desktop_home_draw.c" \
     "$REPO/applications/services/desktop/views/desktop_quick_draw.c" \
+    "$REPO/components/gui/elements.c" \
+    "$REPO/components/gui/modules/submenu.c" \
+    "$REPO/components/gui/modules/variable_item_list.c" \
+    "$REPO/components/furi/core/furi_string.c" \
+    "$REPO/components/assets/assets_icons.c" \
     "$REPO/tests/host/gui_preview/preview_host.c" \
+    "$REPO/tests/host/gui_preview/preview_view.c" \
     "$REPO/tests/host/gui_preview/preview_main.c" \
-    -o "$BIN"
+    -o "$BIN" -lm
 # The process exits right after rendering; nothing is freed on purpose.
 ASAN_OPTIONS=detect_leaks=0 "$BIN" "$OUT_DIR"

@@ -132,8 +132,10 @@ void compress_icon_free(CompressIcon* instance) {
 
 void compress_icon_decode(CompressIcon* instance, const uint8_t* icon_data, uint8_t** output) {
     (void)instance;
-    // Icons in previews are stored uncompressed.
-    *output = (uint8_t*)icon_data;
+    // The first byte tells whether the data is packed. Packed icons are left
+    // blank here; the preview draws only plain ones.
+    static uint8_t blank[1024];
+    *output = icon_data[0] ? blank : (uint8_t*)&icon_data[1];
 }
 
 const uint8_t* icon_get_frame_data(const Icon* instance, uint32_t frame) {

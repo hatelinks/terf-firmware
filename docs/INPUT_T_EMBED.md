@@ -24,7 +24,7 @@
 | Back hold 5 s | power off, countdown from 1.5 s; release or turn cancels |
 | Back x2 (within 300 ms) | home: the first click already went back, the second walks back to the desktop |
 | Back x3 (within 450 ms) | lock / unlock all keys except the power-off hold |
-| Back hold + wheel click | screenshot to `/ext/screenshots/` (128x64 BMP) |
+| Back hold + wheel click | screenshot to `/ext/screenshots/` (BMP, color on native screens) |
 
 Release rule: while back is held, nothing is sent. A turn makes it Left/Right,
 a release decides short or long. At 0.5 s a hint shows both options.

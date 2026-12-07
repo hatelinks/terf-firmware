@@ -67,7 +67,7 @@ static const ble_uuid128_t dis_api_version_uuid = BLE_UUID128_INIT(
 static const ble_uuid16_t cts_service_uuid = BLE_UUID16_INIT(0x1805);
 static const ble_uuid16_t cts_characteristic_uuid = BLE_UUID16_INIT(0x2a2b);
 
-static const char dis_manufacturer[] = "Flipper Devices Inc.";
+static const char dis_manufacturer[] = "TERF";
 static const char dis_hw_revision[] = "ESP32-S3 1.0";
 static const char dis_sw_revision[] = "1.4.3";
 static const char dis_api_version[] =

@@ -21,7 +21,7 @@ static void findmy_main_draw_callback(Canvas* canvas, void* _model) {
     canvas_set_bitmap_mode(canvas, true);
     canvas_set_font(canvas, FontPrimary);
 
-    canvas_draw_str(canvas, 4, 11, "FindMy Flipper");
+    canvas_draw_str(canvas, 4, 11, "FindMy TERF");
 
     const char* network_text = "";
     switch(model->type) {

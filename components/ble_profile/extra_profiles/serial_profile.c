@@ -36,7 +36,7 @@ static void serial_profile_fill_default_gap_config(GapConfig* config) {
     snprintf(
         config->adv_name,
         sizeof(config->adv_name),
-        "Flipper %s",
+        "TERF %s",
         furi_hal_version_get_name_ptr());
 }
 
@@ -151,7 +151,7 @@ bool ble_profile_serial_refresh_name(FuriHalBleProfileBase* profile) {
     snprintf(
         device_name,
         sizeof(device_name),
-        "Flipper %s",
+        "TERF %s",
         furi_hal_version_get_name_ptr());
     return ble_serial_set_device_name(sp->serial, device_name);
 }

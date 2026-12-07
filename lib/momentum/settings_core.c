@@ -63,6 +63,7 @@ const MomentumSettingsEntry momentum_settings_entries[] = {
     ENTRY_UINT(theme_primary, 0, 0xFFFF, TERF_THEME_PRIMARY_DEFAULT),
     ENTRY_UINT(theme_secondary, 0, 0xFFFF, TERF_THEME_SECONDARY_DEFAULT),
     ENTRY_UINT(theme_background, 0, 0xFFFF, TERF_THEME_BACKGROUND_DEFAULT),
+    ENTRY_ENUM(debug_overlay, DebugOverlayCount, DebugOverlayOff),
 };
 
 const size_t momentum_settings_entry_count =

@@ -422,7 +422,7 @@ static bool sync_finish_job(TagTinkerApp* app, const char* job_id) {
             app->targets[target_index].name);
     } else {
         app->ble_sync_ready_target = -1;
-        ble_set_status(app, "Saved on Flipper");
+        ble_set_status(app, "Saved on TERF");
     }
     app->ble_sync_job_active = false;
     return true;
@@ -515,7 +515,7 @@ static void about_draw_cb(Canvas* canvas, void* _model) {
             canvas_draw_str_aligned(canvas, 64, 46, AlignCenter, AlignTop, "Point at tag & press OK");
         } else {
             canvas_draw_str_aligned(canvas, 64, 19, AlignCenter, AlignTop, "1. Open TagTinker app");
-            canvas_draw_str_aligned(canvas, 64, 29, AlignCenter, AlignTop, "2. Connect to Flipper");
+            canvas_draw_str_aligned(canvas, 64, 29, AlignCenter, AlignTop, "2. Connect to TERF");
             canvas_draw_str_aligned(canvas, 64, 39, AlignCenter, AlignTop, "3. Select & send image");
             canvas_draw_str_aligned(canvas, 64, 52, AlignCenter, AlignTop, model->status_text);
         }

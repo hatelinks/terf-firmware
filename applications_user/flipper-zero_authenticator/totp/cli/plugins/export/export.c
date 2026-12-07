@@ -59,7 +59,7 @@ static void handle(PluginState* plugin_state, FuriString* args, PipeSide* pipe) 
     TOTP_CLI_PRINTF_WARNING("WARNING!\r\n");
     TOTP_CLI_PRINTF_WARNING(
         "ALL THE INFORMATION (INCL. UNENCRYPTED SECRET) ABOUT ALL THE TOKENS WILL BE EXPORTED AND PRINTED TO THE CONSOLE.\r\n");
-    TOTP_CLI_PRINTF_WARNING("Confirm this action on your Flipper\r\n");
+    TOTP_CLI_PRINTF_WARNING("Confirm this action on your TERF\r\n");
 
     DialogMessage* message = dialog_message_alloc();
     dialog_message_set_buttons(message, "No", NULL, "Yes");

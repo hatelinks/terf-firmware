@@ -877,6 +877,21 @@ static void momentum_settings_dark_mode_changed(VariableItem* item) {
     app->dirty = true;
 }
 
+static const char* const momentum_debug_overlay_text[DebugOverlayCount] = {
+    "OFF",
+    "Small",
+    "Large",
+};
+
+static void momentum_settings_debug_overlay_changed(VariableItem* item) {
+    MomentumSettingsApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, momentum_debug_overlay_text[index]);
+    app->settings.debug_overlay = (DebugOverlay)index;
+    momentum_settings.debug_overlay = app->settings.debug_overlay;
+    app->dirty = true;
+}
+
 static void momentum_settings_left_handed_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, momentum_unlock_anim_text[index]);
@@ -1922,6 +1937,18 @@ static void momentum_settings_show_page(
         value_index = furi_hal_rtc_is_flag_set(FuriHalRtcFlagHandOrient) ? 1U : 0U;
         variable_item_set_current_value_index(item, value_index);
         variable_item_set_current_value_text(item, momentum_unlock_anim_text[value_index]);
+
+        item = variable_item_list_add(
+            app->variable_item_list,
+            "Debug Overlay",
+            DebugOverlayCount,
+            momentum_settings_debug_overlay_changed,
+            app);
+        value_index = app->settings.debug_overlay < DebugOverlayCount ?
+                          (uint8_t)app->settings.debug_overlay :
+                          0U;
+        variable_item_set_current_value_index(item, value_index);
+        variable_item_set_current_value_text(item, momentum_debug_overlay_text[value_index]);
     }
 
     variable_item_list_set_selected_item(app->variable_item_list, selected_item);

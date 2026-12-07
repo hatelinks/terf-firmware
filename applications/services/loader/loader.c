@@ -77,7 +77,7 @@ static const LoaderError err_outdated_firmware =
 static void loader_dialog_prepare_and_show(DialogsApp* dialogs, const LoaderError* err) {
     FuriString* header = furi_string_alloc_printf("Error: %s", err->error);
     FuriString* text =
-        furi_string_alloc_printf("%s\nLearn more:\nr.flipper.net/%s", err->description, err->url);
+        furi_string_alloc_printf("%s", err->description);
     DialogMessage* message = dialog_message_alloc();
 
     dialog_message_set_header(message, furi_string_get_cstr(header), 64, 0, AlignCenter, AlignTop);

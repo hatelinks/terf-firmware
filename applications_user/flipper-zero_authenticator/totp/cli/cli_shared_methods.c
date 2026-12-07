@@ -6,7 +6,7 @@
 
 bool totp_cli_ensure_authenticated(const PluginState* plugin_state, PipeSide* pipe) {
     if(plugin_state->current_scene == TotpSceneAuthentication) {
-        TOTP_CLI_PRINTF("Pleases enter PIN on your flipper device\r\n");
+        TOTP_CLI_PRINTF("Please enter PIN on your TERF device\r\n");
 
         while((plugin_state->current_scene == TotpSceneAuthentication ||
                plugin_state->current_scene == TotpSceneNone) &&

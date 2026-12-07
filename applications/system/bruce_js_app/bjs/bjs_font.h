@@ -2,15 +2,13 @@
 
 #include <stdint.h>
 
-/* Classic public-domain 5x7 ASCII bitmap font (chars 32-126), the same table
- * already vendored in applications_user/TagTinker-main/views/tagtinker_font.h
- * for a different (1bpp) buffer -- copied here rather than reached across app
- * boundaries, since Bruce JS's raw RGB565 framebuffer needs its own tiny
- * blit routine anyway (see bruce_js_draw_text_rgb565() in bruce_js_app.c). */
-#define BRUCE_FONT_CHAR_W 5
-#define BRUCE_FONT_CHAR_H 7
+/* Classic public domain 5x7 ASCII font (characters 32-126), one byte per
+ * column, least significant bit at the top. Drawn in a 6x8 cell like the
+ * TFT_eSPI GLCD font that Bruce scripts are written against. */
+#define BJS_FONT_GLYPH_W 5
+#define BJS_FONT_GLYPH_H 7
 
-static const uint8_t bruce_font_5x7[][5] = {
+static const uint8_t bjs_font_5x7[][5] = {
     {0x00, 0x00, 0x00, 0x00, 0x00}, /*   */
     {0x00, 0x00, 0x5f, 0x00, 0x00}, /* ! */
     {0x00, 0x07, 0x00, 0x07, 0x00}, /* " */

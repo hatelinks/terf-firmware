@@ -55,3 +55,6 @@ jobs:
             tests/host/wardriving_gps_test.c applications/main/wardriving/wardriving_gps.c \
             -o /tmp/wardriving_gps_test
           /tmp/wardriving_gps_test
+
+      - name: Bruce JS runtime
+        run: sh tests/host/bruce_js/run_tests.sh

@@ -44,6 +44,10 @@ bool furi_hal_usb_msc_is_active(void);
  * Apps should warn the user to eject from the host before stopping MSC. */
 bool furi_hal_usb_msc_is_removal_locked(void);
 
+/** @return true once the host has ejected the medium in this session; the
+ * drive then reports "no medium" and it is safe to Disconnect. */
+bool furi_hal_usb_msc_is_host_ejected(void);
+
 /** Host traffic counters since the last furi_hal_usb_msc_start(). */
 typedef struct {
     uint32_t test_unit_ready;

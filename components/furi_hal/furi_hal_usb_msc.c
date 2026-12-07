@@ -27,6 +27,10 @@ static volatile bool s_removal_locked = false;
 static volatile bool s_signal_medium_change = false;
 
 static FuriHalUsbMscStats s_stats;
+/* Set when the host ejects the medium (START STOP UNIT, eject). From then on
+ * the LUN reports "no medium", so the host does not silently remount it and a
+ * later Disconnect on the device is not an unsafe removal. */
+static volatile bool s_host_ejected = false;
 
 bool furi_hal_usb_msc_start(void) {
     if(s_active) return true;
@@ -41,6 +45,7 @@ bool furi_hal_usb_msc_start(void) {
     }
 
     s_removal_locked = false;
+    s_host_ejected = false;
     memset(&s_stats, 0, sizeof(s_stats));
     /* Arm the unit-attention shot before flipping active. The next host
      * TEST UNIT READY will fail with UNIT ATTENTION / 0x28 / 0x00, forcing
@@ -75,6 +80,10 @@ bool furi_hal_usb_msc_is_removal_locked(void) {
     return s_removal_locked;
 }
 
+bool furi_hal_usb_msc_is_host_ejected(void) {
+    return s_host_ejected;
+}
+
 void furi_hal_usb_msc_get_stats(FuriHalUsbMscStats* out) {
     if(!out) return;
     *out = s_stats;
@@ -107,6 +116,10 @@ void tud_msc_inquiry_cb(uint8_t lun, uint8_t vendor_id[8], uint8_t product_id[16
 bool tud_msc_test_unit_ready_cb(uint8_t lun) {
     (void)lun;
     s_stats.test_unit_ready++;
+    if(s_host_ejected) {
+        tud_msc_set_sense(lun, SCSI_SENSE_NOT_READY, 0x3A /*MEDIUM NOT PRESENT*/, 0x00);
+        return false;
+    }
     if(!s_active) {
         /* TinyUSB auto-fills sense = NOT_READY / MEDIUM_NOT_PRESENT (the
          * "stick was unplugged" signal) when we return false here and the
@@ -144,8 +157,9 @@ void tud_msc_capacity_cb(uint8_t lun, uint32_t* block_count, uint16_t* block_siz
 bool tud_msc_start_stop_cb(uint8_t lun, uint8_t power_condition, bool start, bool load_eject) {
     (void)lun;
     (void)power_condition;
-    (void)start;
-    if(load_eject && !start) {
+    if(load_eject && start) {
+        s_host_ejected = false;
+    } else if(load_eject && !start) {
         /* Host requested eject — clear the removal lock so the app can
          * leave cleanly without waiting for a second eject signal. We do
          * NOT call furi_hal_usb_msc_stop() here: that's the app's job once
@@ -153,6 +167,7 @@ bool tud_msc_start_stop_cb(uint8_t lun, uint8_t power_condition, bool start, boo
          * the UI's back. */
         FURI_LOG_I(TAG, "Host ejected the medium");
         s_removal_locked = false;
+        s_host_ejected = true;
     }
     return true;
 }
@@ -174,7 +189,7 @@ bool tud_msc_prevent_allow_medium_removal_cb(
 
 int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void* buffer, uint32_t bufsize) {
     (void)lun;
-    if(!s_active) return -1;
+    if(!s_active || s_host_ejected) return -1;
 
     const uint16_t block_size = furi_hal_sd_sector_size();
     if(block_size == 0) return -1;
@@ -218,7 +233,7 @@ bool tud_msc_is_writable_cb(uint8_t lun) {
 
 int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t* buffer, uint32_t bufsize) {
     (void)lun;
-    if(!s_active) return -1;
+    if(!s_active || s_host_ejected) return -1;
 
     const uint16_t block_size = furi_hal_sd_sector_size();
     if(block_size == 0) return -1;
@@ -269,6 +284,9 @@ bool furi_hal_usb_msc_start(void) {
 void furi_hal_usb_msc_stop(void) {
 }
 bool furi_hal_usb_msc_is_active(void) {
+    return false;
+}
+bool furi_hal_usb_msc_is_host_ejected(void) {
     return false;
 }
 void furi_hal_usb_msc_get_stats(FuriHalUsbMscStats* out) {

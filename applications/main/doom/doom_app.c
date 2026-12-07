@@ -224,11 +224,12 @@ int32_t doom_app(void* p) {
         goto cleanup;
     }
 
-    /* Follow the system speaker volume. At 0 the I2S driver is never
+    /* Follow the system speaker volume and Stealth mode. At 0 the I2S driver is never
      * started, so nothing can reach the speaker. */
     NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
     float volume = notification->settings.speaker_volume;
     furi_record_close(RECORD_NOTIFICATION);
+    if(furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode)) volume = 0.0f;
     FURI_LOG_I(TAG, "speaker volume %d%%", (int)(volume * 100.0f + 0.5f));
 
     /* Release the default speaker HAL so we can own I2S_NUM_0 outright for

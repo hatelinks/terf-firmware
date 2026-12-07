@@ -32,6 +32,9 @@ void tg_config_default(TgConfig* cfg) {
     cfg->poweroff_ms = 5000;
     cfg->double_tap_ms = 300;
     cfg->triple_tap_ms = 450;
+    /* Off: mashing Back in an app that ignores it must never end in a
+     * silent button lock. */
+    cfg->triple_tap_lock = false;
     cfg->accel_window_ms = 50;
     cfg->accel_x2_streak = 5;
     cfg->accel_x4_window_ms = 25;
@@ -307,9 +310,12 @@ static void back_tap(TgState* s, uint32_t now) {
         action(s, TgActionHome);
         break;
     default:
-        s->locked = true;
         s->taps = 0;
-        action(s, TgActionLock);
+        /* Without the lock a third tap is absorbed by the Home it extends. */
+        if(s->cfg.triple_tap_lock) {
+            s->locked = true;
+            action(s, TgActionLock);
+        }
         break;
     }
 }

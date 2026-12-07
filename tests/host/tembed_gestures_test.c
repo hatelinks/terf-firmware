@@ -60,13 +60,24 @@ static TgState st;
 static bool back_level;
 static bool ok_level;
 
-static void sim_reset(void) {
+static void sim_reset_cfg(const TgConfig* cfg) {
     TgCallbacks cb = {on_key, on_action, on_hint, NULL};
     ev_count = 0;
     sim_now = 1000;
     back_level = false;
     ok_level = false;
-    tg_init(&st, NULL, &cb, sim_now);
+    tg_init(&st, cfg, &cb, sim_now);
+}
+
+static void sim_reset(void) {
+    sim_reset_cfg(NULL);
+}
+
+static void sim_reset_with_lock(void) {
+    TgConfig cfg;
+    tg_config_default(&cfg);
+    cfg.triple_tap_lock = true;
+    sim_reset_cfg(&cfg);
 }
 
 /* Advance time in poll-sized steps, sampling keys at each poll. */
@@ -440,7 +451,24 @@ TEST(slow_double_back_is_two_backs) {
     assert(count_action(TgActionHome) == 0);
 }
 
+TEST(triple_back_is_home_without_lock) {
+    back_tap(50);
+    run_ms(70);
+    back_tap(50);
+    run_ms(70);
+    back_tap(50);
+    run_ms(20);
+    assert(count_action(TgActionLock) == 0);
+    assert(count_action(TgActionHome) == 1);
+    assert(!tg_is_locked(&st));
+    run_ms(600);
+    detent(true);
+    run_ms(20);
+    assert(count_key(TgKeyDown, TgTypeShort) == 1);
+}
+
 TEST(triple_back_locks_and_unlocks) {
+    sim_reset_with_lock();
     back_tap(50);
     run_ms(70);
     back_tap(50);
@@ -490,6 +518,7 @@ TEST(triple_back_locks_and_unlocks) {
 }
 
 TEST(locked_still_allows_poweroff) {
+    sim_reset_with_lock();
     back_tap(50);
     run_ms(70);
     back_tap(50);
@@ -650,6 +679,7 @@ int main(void) {
     RUN(turn_cancels_poweroff);
     RUN(double_back_goes_home_without_delay);
     RUN(slow_double_back_is_two_backs);
+    RUN(triple_back_is_home_without_lock);
     RUN(triple_back_locks_and_unlocks);
     RUN(locked_still_allows_poweroff);
     RUN(back_plus_wheel_click_is_screenshot);

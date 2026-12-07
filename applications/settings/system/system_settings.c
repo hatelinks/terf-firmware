@@ -2,6 +2,7 @@
 #include <loader/loader.h>
 #include <lib/toolbox/value_index.h>
 #include <locale/locale.h>
+#include <furi_hal_ext_pins.h>
 
 const char* const log_level_text[] = {
     "Default",
@@ -44,6 +45,18 @@ static void log_device_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, log_device_text[index]);
     furi_hal_rtc_set_log_device(log_device_value[index]);
+}
+
+/* GPIO43/44 are shared by the nRF24 and the UART0 log. */
+const char* const ext_pins_text[] = {
+    "nRF24",
+    "UART log",
+};
+
+static void ext_pins_changed(VariableItem* item) {
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, ext_pins_text[index]);
+    furi_hal_ext_pins_set_uart_log(index == 1);
 }
 
 const char* const log_baud_rate_text[] = {
@@ -272,6 +285,12 @@ SystemSettings* system_settings_alloc(void) {
         furi_hal_rtc_get_log_device(), log_device_value, COUNT_OF(log_device_text));
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, log_device_text[value_index]);
+
+    item = variable_item_list_add(
+        app->var_item_list, "Pins 43/44", COUNT_OF(ext_pins_text), ext_pins_changed, app);
+    value_index = furi_hal_ext_pins_uart_log() ? 1 : 0;
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, ext_pins_text[value_index]);
 
     item = variable_item_list_add(
         app->var_item_list,

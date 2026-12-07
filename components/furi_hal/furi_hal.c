@@ -3,6 +3,7 @@
 #include <furi_hal_gpio.h>
 #include <esp_log.h>
 #include <nvs_flash.h>
+#include "furi_hal_ext_pins.h"
 
 static const char* TAG = "Hal";
 
@@ -72,6 +73,7 @@ void furi_hal_deinit_early(void) {
 
 void furi_hal_init(void) {
     furi_hal_rtc_init();
+    furi_hal_ext_pins_init();
     furi_hal_version_init();
     furi_hal_info_init();
     furi_hal_power_init();

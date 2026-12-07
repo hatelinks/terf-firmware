@@ -34,11 +34,10 @@ if(_xt_ar AND _xt_objcopy AND EXISTS "${_wifi_lib}")
 endif()
 
 # ---------------------------------------------------------------------------
-# App-Descriptor-Version (esp_app_desc_t.version) aus der zentralen Port-Version
-# in components/toolbox/fw_version.h. Damit traegt jede furi_esp32.bin ihre
-# Versionsnummer im Image-Header (Offset 0x30) — qT-Embed liest sie vor dem
-# Flashen, der OTA-Updater schreibt sie nach dem Flashen in /ext/.fw_version.
-# Ohne PROJECT_VER wuerde ESP-IDF "git describe" eintragen.
+# App descriptor version (esp_app_desc_t.version) comes from FURI_ESP32_VERSION
+# in components/toolbox/fw_version.h, so every terf.bin carries its version in
+# the image header (offset 0x30). The OTA updater writes it to /ext/.fw_version.
+# Without PROJECT_VER, ESP-IDF would use "git describe".
 # ---------------------------------------------------------------------------
 file(STRINGS "${CMAKE_SOURCE_DIR}/components/toolbox/fw_version.h" _furi_ver_line
     REGEX "^#define[ \t]+FURI_ESP32_VERSION[ \t]+\"")
@@ -49,7 +48,7 @@ endif()
 message(STATUS "Firmware version (PROJECT_VER): ${PROJECT_VER}")
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
-project(furi_esp32)
+project(terf)
 
 # GCC 14.2 can ICE in ESP-IDF 5.4's RGB LCD driver during its IRA pass.
 # This board does not use that driver, so keep the component build reliable

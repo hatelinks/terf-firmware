@@ -5,7 +5,7 @@
 
 #include <string.h>
 
-#define TAG "MomentumSettings"
+#define TAG "TerfSettings"
 
 /* Zero-initialised here and given its table defaults by
  * momentum_settings_set_defaults() at the top of app_main, before any service

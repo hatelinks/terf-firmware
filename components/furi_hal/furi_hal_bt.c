@@ -10,7 +10,7 @@
 #include <stddef.h>
 #include <string.h>
 
-#define TAG "FuriHalBt"
+#define TAG "HalBt"
 
 /* ---- BLE Glue stubs ---- */
 

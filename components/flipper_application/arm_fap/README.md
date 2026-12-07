@@ -67,8 +67,8 @@ extracts symbols, not original C code or a guarantee of compatibility.
 
 RPC device-info now reports firmware target `7` and API `88.2`, for both the
 legacy underscore keys and dotted `devinfo` properties. These are the fields
-Flipper Lab uses to request catalog builds. The firmware version remains
-`1.4.3`; changing that string alone does not fix catalog selection. Native
+Flipper Lab uses to request catalog builds. The firmware version string is the
+TERF version and plays no part in catalog selection. Native
 Xtensa target/API validation and local hardware identity are unchanged. The
 ESP32 RPC firmware-update/reboot commands remain unimplemented.
 

@@ -11,7 +11,7 @@
 #include "class/msc/msc.h"
 #include "class/msc/msc_device.h"
 
-#define TAG "FuriHalUsbMsc"
+#define TAG "HalUsbMsc"
 
 static volatile bool s_active = false;
 /* Set to true while the host has locked the medium with SCSI Prevent/Allow

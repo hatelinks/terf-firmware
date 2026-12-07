@@ -22,5 +22,5 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
       - name: Size report and budget (warning only)
         run: |
-          python3 tools/perf/size_report.py out/furi_esp32.bin --baseline tools/perf/baseline.json -o /tmp/size.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 tools/perf/size_report.py out/terf.bin --baseline tools/perf/baseline.json -o /tmp/size.json | tee -a "$GITHUB_STEP_SUMMARY"
           python3 tools/perf/perf_budget.py /tmp/size.json tools/perf/baseline.json

@@ -7,7 +7,7 @@
 #include <storage/storage.h>
 #include <toolbox/saved_struct.h>
 
-#define TAG "DolphinState"
+#define TAG "LevelState"
 
 #define DOLPHIN_STATE_PATH           INT_PATH(DOLPHIN_STATE_FILE_NAME)
 #define DOLPHIN_STATE_HEADER_MAGIC 0xD0

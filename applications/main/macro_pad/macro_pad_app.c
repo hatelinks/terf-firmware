@@ -474,7 +474,7 @@ static bool macro_pad_transport_start_backend(
     app->hid->set_state_callback(
         app->hid_instance, macro_pad_connection_callback, app);
     app->hid_connected = app->hid->is_connected(app->hid_instance);
-    FURI_LOG_I(TAG, "BLE HID started as Momentum Macro Pad");
+    FURI_LOG_I(TAG, "BLE HID started as TERF Macro Pad");
     return true;
 }
 

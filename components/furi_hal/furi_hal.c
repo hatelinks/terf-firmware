@@ -4,7 +4,7 @@
 #include <esp_log.h>
 #include <nvs_flash.h>
 
-static const char* TAG = "FuriHal";
+static const char* TAG = "Hal";
 
 void furi_hal_init_early(void) {
     furi_hal_cortex_init_early();

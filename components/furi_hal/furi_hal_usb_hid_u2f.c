@@ -15,7 +15,7 @@
 #include "tinyusb.h"
 #include "class/hid/hid_device.h"
 
-#define TAG "FuriHalHidU2f"
+#define TAG "HalHidU2f"
 
 /* HID instance 1 in every descriptor this port builds. Instance 0 is the
  * keyboard/mouse/consumer collection. */

@@ -19,7 +19,7 @@
  * controller and the USB-Serial-JTAG controller (see composite_uninstall). */
 #include "hal/usb_serial_jtag_ll.h"
 
-#define TAG "FuriHalUsbComp"
+#define TAG "HalUsbComp"
 
 /* Default identity if backend doesn't supply one. */
 /* Masquerade as a real Flipper Zero so qFlipper (and other host tools that

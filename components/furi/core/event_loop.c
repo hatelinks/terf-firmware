@@ -7,7 +7,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
-#define TAG "FuriEventLoop"
+#define TAG "EventLoop"
 
 /*
  * Private functions

@@ -19,7 +19,7 @@
 
 #include BOARD_INCLUDE
 
-#define TAG "FuriHalRfid"
+#define TAG "HalRfid"
 
 #if BOARD_HAS_RFID
 

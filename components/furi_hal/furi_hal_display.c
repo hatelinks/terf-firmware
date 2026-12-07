@@ -34,7 +34,7 @@
 #include <nvs.h>
 #include <perf_probe.h>
 
-static const char* TAG = "FuriHalDisplay";
+static const char* TAG = "HalDisplay";
 
 /* Display dimensions from board config */
 #define LCD_H_RES BOARD_LCD_H_RES

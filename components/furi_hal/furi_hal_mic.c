@@ -21,7 +21,7 @@
 #include <esp_err.h>
 #include <esp_log.h>
 
-#define TAG "FuriHalMic"
+#define TAG "HalMic"
 
 /* Four DMA buffers of 512 frames: enough that a caller doing an FFT between
  * reads does not drop audio, small enough not to add noticeable latency. */

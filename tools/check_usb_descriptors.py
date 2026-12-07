@@ -12,7 +12,7 @@ import sys
 
 OBJDUMP = r"C:/Espressif/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32s3-elf-objdump.exe"
 NM = r"C:/Espressif/tools/xtensa-esp-elf/esp-14.2.0_20241119/xtensa-esp-elf/bin/xtensa-esp32s3-elf-nm.exe"
-ELF = sys.argv[1] if len(sys.argv) > 1 else "build_t_embed/furi_esp32.elf"
+ELF = sys.argv[1] if len(sys.argv) > 1 else "build_t_embed/terf.elf"
 
 syms = {}
 for line in subprocess.run([NM, "-S", ELF], capture_output=True, text=True).stdout.splitlines():

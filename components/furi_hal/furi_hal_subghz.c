@@ -14,7 +14,7 @@
 #include <cc1101.h>
 #include "boards/board.h"
 
-static const char* TAG = "FuriHalSubGhz";
+static const char* TAG = "HalSubGhz";
 
 typedef enum {
     FuriHalSubGhzStateInit,

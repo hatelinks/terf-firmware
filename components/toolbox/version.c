@@ -3,6 +3,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifndef TERF_GIT_HASH
+#define TERF_GIT_HASH "unknown"
+#endif
+#ifndef TERF_GIT_BRANCH
+#define TERF_GIT_BRANCH "unknown"
+#endif
+#ifndef TERF_GIT_DIRTY
+#define TERF_GIT_DIRTY 0
+#endif
+
 struct Version {
     const char* git_hash;
     const char* git_branch;
@@ -17,16 +27,16 @@ struct Version {
 };
 
 static Version firmware_version = {
-    .git_hash = "esp32-dev",
-    .git_branch = "esp32-port",
+    .git_hash = TERF_GIT_HASH,
+    .git_branch = TERF_GIT_BRANCH,
     .git_branch_num = "0",
     .build_date = __DATE__,
-    .version = "1.4.3",
+    .version = FURI_ESP32_VERSION,
     .custom_name = NULL,
     .firmware_origin = "TERF",
     .git_origin = "local",
     .target = 32,
-    .dirty_flag = true,
+    .dirty_flag = TERF_GIT_DIRTY,
 };
 
 const Version* version_get(void) {

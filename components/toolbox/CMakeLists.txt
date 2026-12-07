@@ -43,3 +43,42 @@ idf_component_register(
     REQUIRES mlib furi storage flipper_application loader gui archive mbedtls
     PRIV_REQUIRES heatshrink
 )
+
+# Git commit and branch shown in the boot log, About and CLI. Captured at configure time.
+find_package(Git QUIET)
+set(_terf_git_hash "unknown")
+set(_terf_git_branch "unknown")
+set(_terf_git_dirty 0)
+if(GIT_FOUND)
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" -c safe.directory=* rev-parse --short=8 HEAD
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        OUTPUT_VARIABLE _out OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _rc)
+    if(_rc EQUAL 0 AND _out)
+        set(_terf_git_hash "${_out}")
+    endif()
+    if(DEFINED ENV{GITHUB_HEAD_REF} AND NOT "$ENV{GITHUB_HEAD_REF}" STREQUAL "")
+        set(_terf_git_branch "$ENV{GITHUB_HEAD_REF}")
+    elseif(DEFINED ENV{GITHUB_REF_NAME} AND NOT "$ENV{GITHUB_REF_NAME}" STREQUAL "")
+        set(_terf_git_branch "$ENV{GITHUB_REF_NAME}")
+    else()
+        execute_process(
+            COMMAND "${GIT_EXECUTABLE}" -c safe.directory=* rev-parse --abbrev-ref HEAD
+            WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+            OUTPUT_VARIABLE _out OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _rc)
+        if(_rc EQUAL 0 AND _out)
+            set(_terf_git_branch "${_out}")
+        endif()
+    endif()
+    execute_process(
+        COMMAND "${GIT_EXECUTABLE}" -c safe.directory=* status --porcelain --untracked-files=no
+        WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}"
+        OUTPUT_VARIABLE _out OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET RESULT_VARIABLE _rc)
+    if(_rc EQUAL 0 AND _out)
+        set(_terf_git_dirty 1)
+    endif()
+endif()
+target_compile_definitions(${COMPONENT_LIB} PRIVATE
+    TERF_GIT_HASH="${_terf_git_hash}"
+    TERF_GIT_BRANCH="${_terf_git_branch}"
+    TERF_GIT_DIRTY=${_terf_git_dirty})

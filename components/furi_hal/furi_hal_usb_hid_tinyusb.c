@@ -11,7 +11,7 @@
 #include "tinyusb.h"
 #include "class/hid/hid_device.h"
 
-#define TAG "FuriHalUsbHid"
+#define TAG "HalUsbHid"
 
 #define REPORT_ID_KEYBOARD 1
 #define REPORT_ID_MOUSE    2

@@ -83,7 +83,7 @@ fi
 # ---- check binaries are present ---------------------------------------------
 BOOTLOADER="$DIR/bootloader/bootloader.bin"
 PARTITIONS="$DIR/partition_table/partition-table.bin"
-FIRMWARE="$DIR/furi_esp32.bin"
+FIRMWARE="$DIR/terf.bin"
 
 [[ -f "$BOOTLOADER" ]] || die "Missing bootloader: $BOOTLOADER"
 [[ -f "$PARTITIONS" ]] || die "Missing partition table: $PARTITIONS"

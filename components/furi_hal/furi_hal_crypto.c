@@ -16,7 +16,7 @@
 #include <mbedtls/platform_util.h>
 #include <mbedtls/sha256.h>
 
-#define TAG "FuriHalCrypto"
+#define TAG "HalCrypto"
 
 /* The STM32 firmware this port follows keeps keys in a secure enclave split into
  * a factory region (slots 1-10, provisioned by Flipper and identical on every

@@ -22,7 +22,7 @@
 #include <sdmmc_cmd.h>
 #include <driver/sdspi_host.h>
 
-static const char* TAG = "FuriHalSd";
+static const char* TAG = "HalSd";
 
 #define SD_FATFS_DRIVE "0:"
 #define SD_SPI_HOST    SPI2_HOST

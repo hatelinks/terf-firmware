@@ -519,7 +519,7 @@ static esp_err_t display_panel_create(uint32_t freq_hz) {
     }
 
     esp_lcd_panel_dev_config_t panel_config = {
-        .reset_gpio_num = gpio_lcd_rst.pin,
+        .reset_gpio_num = (gpio_lcd_rst.pin == UINT16_MAX) ? -1 : (int)gpio_lcd_rst.pin,
 #if defined(BOARD_LCD_COLOR_ORDER_BGR) && BOARD_LCD_COLOR_ORDER_BGR
         .rgb_ele_order = LCD_RGB_ELEMENT_ORDER_BGR,
 #else

@@ -59,7 +59,9 @@ static void desktop_usb_storage_stats_tick(void* context) {
     furi_hal_usb_msc_get_stats(&st);
 
     char line[40];
-    if(st.read_errors || st.write_errors) {
+    if(furi_hal_usb_msc_is_host_ejected()) {
+        snprintf(line, sizeof(line), "Ejected - safe to disconnect");
+    } else if(st.read_errors || st.write_errors) {
         snprintf(
             line,
             sizeof(line),

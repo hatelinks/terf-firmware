@@ -61,6 +61,11 @@ jobs:
           . "$ESP_IDF_EXPORT_SCRIPT"
           tools/size_report.sh "$BUILD_DIR" partitions.csv | tee size-report.md >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Rebuild SD card apps
+        run: |
+          . "$ESP_IDF_EXPORT_SCRIPT"
+          python tools/refresh_sdcard_faps.py sdcard.zip sdcard-built.zip
+
       - name: Package
         run: |
           . "$ESP_IDF_EXPORT_SCRIPT"
@@ -73,7 +78,7 @@ jobs:
           cp "$BUILD_DIR/partition_table/partition-table.bin" "$OUT/partition_table/"
           cp "$BUILD_DIR/flash_args" "$OUT/flash_args.txt"
           cp size-report.md "$OUT/"
-          cp sdcard.zip "$OUT/terf-sdcard-${ver}.zip"
+          cp sdcard-built.zip "$OUT/terf-sdcard-${ver}.zip"
           # One image from 0x0 for the web flasher and for a single esptool write.
           python -m esptool --chip esp32s3 merge_bin \
             -o "$OUT/terf-firmware-${ver}-merged.bin" \

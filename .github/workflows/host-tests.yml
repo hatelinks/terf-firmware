@@ -45,6 +45,9 @@ jobs:
       - name: Display pipeline
         run: sh tests/host/run_display_pipeline_test.sh
 
+      - name: Native screens
+        run: sh tests/host/run_gui_preview.sh /tmp/gui_preview
+
       - name: Momentum settings core
         run: |
           cc -std=c11 -Wall -Ilib -Ilib/momentum \

@@ -1,0 +1,163 @@
+// Renders the native screens to PPM files and checks partial redraw on them.
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+#include <canvas_i.h>
+
+#include <boot_console.h>
+
+#include "preview_host.h"
+#include "views/desktop_home_draw.h"
+#include "views/desktop_quick_draw.h"
+
+static char path[512];
+
+static const char* out(const char* dir, const char* name) {
+    snprintf(path, sizeof(path), "%s/%s.ppm", dir, name);
+    return path;
+}
+
+int main(int argc, char** argv) {
+    const char* dir = argc > 1 ? argv[1] : ".";
+    Canvas* canvas = canvas_init();
+
+    DesktopMainStatus status = {
+        .hour = 23,
+        .minute = 16,
+        .date = "Sun 06.12.2026",
+        .battery = 87,
+        .charging = false,
+        .sd_ok = true,
+        .wifi_on = false,
+        .bt_on = true,
+    };
+
+    preview_begin(canvas, true);
+    desktop_home_draw(canvas, &status);
+    canvas_commit(canvas);
+    preview_save(out(dir, "home"));
+    assert(preview_last_sent_pixels() == CANVAS_NATIVE_WIDTH * CANVAS_NATIVE_HEIGHT);
+
+    // The same frame again sends nothing.
+    preview_begin(canvas, true);
+    desktop_home_draw(canvas, &status);
+    canvas_commit(canvas);
+    assert(preview_last_sent_pixels() == 0);
+
+    // A minute later only the clock rows are sent.
+    status.minute = 17;
+    preview_begin(canvas, true);
+    desktop_home_draw(canvas, &status);
+    canvas_commit(canvas);
+    assert(preview_last_sent_pixels() > 0);
+    assert(preview_last_sent_pixels() < CANVAS_NATIVE_WIDTH * 70);
+
+    status.battery = 12;
+    status.sd_ok = false;
+    status.wifi_on = true;
+    preview_begin(canvas, true);
+    desktop_home_draw(canvas, &status);
+    canvas_commit(canvas);
+    preview_save(out(dir, "home_low_battery"));
+
+    preview_set_theme(0x101418, 0xE6E6E6);
+    status.battery = 64;
+    status.charging = true;
+    status.sd_ok = true;
+    preview_begin(canvas, true);
+    desktop_home_draw(canvas, &status);
+    canvas_commit(canvas);
+    preview_save(out(dir, "home_dark_theme"));
+    preview_set_theme(0xFFA000, 0x000000);
+
+    // Quick settings: moving the selection redraws two rows only.
+    DesktopQuickRow rows[] = {
+        {"Brightness", DesktopQuickRowSlider, 70, false},
+        {"Volume", DesktopQuickRowSlider, 35, false},
+        {"Bluetooth", DesktopQuickRowToggle, 0, true},
+        {"WiFi", DesktopQuickRowToggle, 0, false},
+        {"Web files", DesktopQuickRowAction, 0, false},
+        {"Wake", DesktopQuickRowToggle, 0, true},
+        {"Display 80 MHz", DesktopQuickRowToggle, 0, false},
+    };
+    preview_begin(canvas, true);
+    desktop_quick_draw(canvas, rows, COUNT_OF(rows), 0, 0, false);
+    canvas_commit(canvas);
+    preview_save(out(dir, "quick"));
+
+    preview_begin(canvas, true);
+    desktop_quick_draw(canvas, rows, COUNT_OF(rows), 0, 1, false);
+    canvas_commit(canvas);
+    assert(preview_last_sent_pixels() > 0);
+    assert(preview_last_sent_pixels() <= CANVAS_NATIVE_WIDTH * 68);
+
+    rows[0].value = 85;
+    preview_begin(canvas, true);
+    desktop_quick_draw(canvas, rows, COUNT_OF(rows), 0, 0, true);
+    canvas_commit(canvas);
+    preview_save(out(dir, "quick_adjust"));
+
+    preview_begin(canvas, true);
+    desktop_quick_draw(canvas, rows, COUNT_OF(rows), 3, 6, false);
+    canvas_commit(canvas);
+    preview_save(out(dir, "quick_end"));
+
+    preview_begin(canvas, true);
+    desktop_quick_draw_spi_test(canvas, 8);
+    canvas_commit(canvas);
+    preview_save(out(dir, "spi_test"));
+
+    // Compatibility layer: a 128x64 frame scaled to the panel.
+    preview_begin(canvas, false);
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str(canvas, 4, 12, "Compatibility 128x64");
+    canvas_set_font(canvas, FontSecondary);
+    canvas_draw_str(canvas, 4, 26, "Flipper apps draw here");
+    canvas_draw_rframe(canvas, 0, 0, 128, 64, 3);
+    canvas_commit(canvas);
+    preview_save(out(dir, "compat"));
+
+    // Boot console: brief shows milestones, full scrolls through every line.
+    boot_console_start(NULL);
+    assert(boot_console_is_active());
+    boot_console_print(BootConsoleLevelInfo, "terf 0.1.0");
+    preview_tick = 212;
+    boot_console_print(BootConsoleLevelOk, "hal ready");
+    boot_console_print(BootConsoleLevelDetail, "start input");
+    preview_tick = 655;
+    boot_console_print(BootConsoleLevelOk, "storage ready");
+    preview_tick = 1340;
+    boot_console_print(BootConsoleLevelOk, "24 services ready");
+    preview_save(out(dir, "boot_brief"));
+    assert(boot_console_line_count() == 5);
+    assert(strcmp(boot_console_get_line(2)->text, "start input") == 0);
+    boot_console_free();
+    assert(!boot_console_is_active());
+
+    BootConsoleConfig config;
+    boot_console_config_default(&config);
+    config.mode = BootConsoleModeFull;
+    preview_tick = 0;
+    boot_console_start(&config);
+    for(int i = 0; i < 20; i++) {
+        preview_tick += 37;
+        boot_console_print(
+            i == 11 ? BootConsoleLevelWarn : i == 17 ? BootConsoleLevelError : BootConsoleLevelDetail,
+            i == 11 ? "sd card not found" : i == 17 ? "nrf24 no answer" : "start service %d",
+            i);
+    }
+    boot_console_print(BootConsoleLevelOk, "20 services ready");
+    preview_save(out(dir, "boot_full"));
+    boot_console_free();
+
+    config.mode = BootConsoleModeOff;
+    boot_console_start(&config);
+    boot_console_print(BootConsoleLevelInfo, "recorded only");
+    assert(!boot_console_is_active());
+    assert(boot_console_line_count() == 1);
+    boot_console_free();
+
+    printf("gui preview rendered to %s\n", dir);
+    return 0;
+}

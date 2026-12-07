@@ -1,0 +1,35 @@
+#!/bin/sh
+# Renders the native screens on the host through the real canvas and u8g2
+# code. Images go to the directory given as the first argument.
+set -eu
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+OUT_DIR="${1:-${TMPDIR:-/tmp}/gui_preview}"
+BIN="${TMPDIR:-/tmp}/gui_preview_bin"
+U8G2="$REPO/components/u8g2"
+mkdir -p "$OUT_DIR"
+${CC:-cc} -std=gnu11 -O1 -g -fsanitize=address,undefined -DPERF_OVERLAY_DISABLED \
+    -ffunction-sections -fdata-sections -Wl,--gc-sections \
+    -I"$REPO/tests/host/gui_preview/stubs" \
+    -I"$REPO/tests/host/gui_preview" \
+    -I"$REPO/components/gui" \
+    -I"$REPO/components" \
+    -I"$REPO/components/u8g2" \
+    -I"$REPO/components/mlib" \
+    -I"$REPO/components/furi_hal" \
+    -I"$REPO/applications/services/desktop" \
+    "$REPO/components/gui/canvas.c" \
+    "$REPO/components/gui/canvas_surface.c" \
+    "$REPO/components/gui/boot_console.c" \
+    "$REPO/components/furi_hal/furi_hal_display_mono.c" \
+    "$U8G2/u8g2_bitmap.c" "$U8G2/u8g2_box.c" "$U8G2/u8g2_buffer.c" "$U8G2/u8g2_circle.c" \
+    "$U8G2/u8g2_font.c" "$U8G2/u8g2_fonts.c" "$U8G2/u8g2_hvline.c" "$U8G2/u8g2_intersection.c" \
+    "$U8G2/u8g2_line.c" "$U8G2/u8g2_ll_hvline.c" "$U8G2/u8g2_setup.c" "$U8G2/u8x8_8x8.c" \
+    "$U8G2/u8x8_byte.c" "$U8G2/u8x8_cad.c" "$U8G2/u8x8_display.c" "$U8G2/u8x8_gpio.c" \
+    "$U8G2/u8x8_setup.c" \
+    "$REPO/applications/services/desktop/views/desktop_home_draw.c" \
+    "$REPO/applications/services/desktop/views/desktop_quick_draw.c" \
+    "$REPO/tests/host/gui_preview/preview_host.c" \
+    "$REPO/tests/host/gui_preview/preview_main.c" \
+    -o "$BIN"
+# The process exits right after rendering; nothing is freed on purpose.
+ASAN_OPTIONS=detect_leaks=0 "$BIN" "$OUT_DIR"

@@ -1,4 +1,5 @@
 #include <furi.h>
+#include <stdio.h>
 #include <gui/elements.h>
 #include <input/input.h>
 
@@ -29,6 +30,15 @@ void desktop_usb_storage_set_state(
         true);
 }
 
+void desktop_usb_storage_set_stats(DesktopUsbStorageView* usb_storage, const char* stats) {
+    furi_assert(usb_storage);
+    with_view_model(
+        usb_storage->view,
+        DesktopUsbStorageViewModel * model,
+        { snprintf(model->stats, sizeof(model->stats), "%s", stats ? stats : ""); },
+        true);
+}
+
 static void desktop_usb_storage_draw_callback(Canvas* canvas, void* model) {
     DesktopUsbStorageViewModel* m = model;
 
@@ -45,10 +55,11 @@ static void desktop_usb_storage_draw_callback(Canvas* canvas, void* model) {
         break;
     case DesktopUsbStorageStateActive:
         canvas_draw_str_aligned(
-            canvas, 64, 22, AlignCenter, AlignCenter, "SD visible as USB drive");
+            canvas, 64, 20, AlignCenter, AlignCenter, "SD visible as USB drive");
         canvas_set_font(canvas, FontBatteryPercent);
-        canvas_draw_str_aligned(canvas, 64, 36, AlignCenter, AlignCenter, "Eject from PC first,");
-        canvas_draw_str_aligned(canvas, 64, 46, AlignCenter, AlignCenter, "then press Disconnect.");
+        canvas_draw_str_aligned(canvas, 64, 30, AlignCenter, AlignCenter, m->stats);
+        canvas_draw_str_aligned(canvas, 64, 39, AlignCenter, AlignCenter, "Eject from PC first,");
+        canvas_draw_str_aligned(canvas, 64, 47, AlignCenter, AlignCenter, "then press Disconnect.");
         canvas_set_font(canvas, FontSecondary);
         elements_button_left(canvas, "Disconnect");
         break;

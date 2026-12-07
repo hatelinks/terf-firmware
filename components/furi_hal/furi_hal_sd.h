@@ -93,6 +93,9 @@ bool furi_hal_sd_read_sectors_raw(uint32_t sector, void* buf, uint32_t count);
  */
 bool furi_hal_sd_write_sectors_raw(uint32_t sector, const void* buf, uint32_t count);
 
+/** Last non-zero esp_err_t returned by a raw sector read or write (0 if none). */
+int32_t furi_hal_sd_raw_last_error(void);
+
 /** Get total sector count of the active card, or 0 if not initialized. */
 uint32_t furi_hal_sd_sector_count(void);
 

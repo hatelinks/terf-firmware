@@ -41,6 +41,9 @@ static bool s_sd_was_mounted = false;
 /* The screen stays on and idle deep sleep is held off while the card is
  * exported, so the host is never cut off mid-write. */
 static bool s_insomnia_held = false;
+/* Refreshes the host traffic line on screen and in the log. */
+static FuriTimer* s_stats_timer = NULL;
+static uint32_t s_stats_ticks = 0;
 static QflipperBridgePcLinkMode s_pc_link_before_storage =
     QflipperBridgePcLinkNativeSerial;
 
@@ -50,6 +53,49 @@ void desktop_scene_usb_storage_callback(DesktopEvent event, void* context) {
 }
 
 #if USB_STORAGE_HAVE_USB
+static void desktop_usb_storage_stats_tick(void* context) {
+    Desktop* desktop = context;
+    FuriHalUsbMscStats st;
+    furi_hal_usb_msc_get_stats(&st);
+
+    char line[40];
+    if(st.read_errors || st.write_errors) {
+        snprintf(
+            line,
+            sizeof(line),
+            "R%lu/%lu W%lu/%lu err %lx",
+            (unsigned long)st.reads,
+            (unsigned long)st.read_errors,
+            (unsigned long)st.writes,
+            (unsigned long)st.write_errors,
+            (unsigned long)st.last_sd_error);
+    } else {
+        snprintf(
+            line,
+            sizeof(line),
+            "R%lu W%lu T%lu %lums",
+            (unsigned long)st.reads,
+            (unsigned long)st.writes,
+            (unsigned long)st.test_unit_ready,
+            (unsigned long)(st.max_read_us / 1000));
+    }
+    desktop_usb_storage_set_stats(desktop->usb_storage_view, line);
+
+    if((++s_stats_ticks % 10) == 0) {
+        FURI_LOG_I(
+            TAG,
+            "host: tur=%lu reads=%lu/%lu writes=%lu/%lu max_read=%luus lba=%lu sd_err=0x%lx",
+            (unsigned long)st.test_unit_ready,
+            (unsigned long)st.reads,
+            (unsigned long)st.read_errors,
+            (unsigned long)st.writes,
+            (unsigned long)st.write_errors,
+            (unsigned long)st.max_read_us,
+            (unsigned long)st.last_lba,
+            (unsigned long)st.last_sd_error);
+    }
+}
+
 static bool desktop_usb_storage_enter(Desktop* desktop, const char** error_msg) {
     Storage* storage = desktop->storage;
 
@@ -83,10 +129,22 @@ static bool desktop_usb_storage_enter(Desktop* desktop, const char** error_msg) 
     furi_hal_power_insomnia_enter();
     notification_message(desktop->notification, &sequence_display_backlight_enforce_on);
     s_insomnia_held = true;
+
+    s_stats_ticks = 0;
+    s_stats_timer =
+        furi_timer_alloc(desktop_usb_storage_stats_tick, FuriTimerTypePeriodic, desktop);
+    furi_timer_start(s_stats_timer, 500);
     return true;
 }
 
 static void desktop_usb_storage_leave(Desktop* desktop) {
+    if(s_stats_timer) {
+        furi_timer_stop(s_stats_timer);
+        furi_timer_free(s_stats_timer);
+        s_stats_timer = NULL;
+    }
+    desktop_usb_storage_set_stats(desktop->usb_storage_view, NULL);
+
     /* stop() arms the SCSI sense to MEDIUM_NOT_PRESENT; wait long enough for
      * the host's ~1 s TEST UNIT READY poll so it unmounts before we re-attach
      * the SD on the firmware side. */

@@ -44,6 +44,21 @@ bool furi_hal_usb_msc_is_active(void);
  * Apps should warn the user to eject from the host before stopping MSC. */
 bool furi_hal_usb_msc_is_removal_locked(void);
 
+/** Host traffic counters since the last furi_hal_usb_msc_start(). */
+typedef struct {
+    uint32_t test_unit_ready;
+    uint32_t reads;
+    uint32_t read_errors;
+    uint32_t writes;
+    uint32_t write_errors;
+    uint32_t max_read_us;
+    uint32_t last_lba;
+    int32_t last_sd_error;
+} FuriHalUsbMscStats;
+
+/** Copy the current counters into out. */
+void furi_hal_usb_msc_get_stats(FuriHalUsbMscStats* out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -37,7 +37,7 @@
 #define BOARD_PIN_LCD_SCLK      11
 #define BOARD_PIN_LCD_DC        16
 #define BOARD_PIN_LCD_CS        41
-#define BOARD_PIN_LCD_RST       40
+#define BOARD_PIN_LCD_RST       UINT16_MAX  /* Not wired (LilyGo: DISPLAY_RST -1); GPIO40 is the speaker LRCLK */
 #define BOARD_PIN_LCD_BL        21  /* Backlight PWM */
 
 /* ---- LCD Display Configuration ---- */

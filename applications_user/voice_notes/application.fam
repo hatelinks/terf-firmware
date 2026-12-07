@@ -1,5 +1,6 @@
 App(
     appid="voice_notes",
+    fap_icon="voice_notes_10px.png",
     name="Voice Notes",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="voice_notes_app",

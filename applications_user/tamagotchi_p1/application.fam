@@ -1,5 +1,6 @@
 App(
     appid="tamagotchi_p1",
+    fap_icon="tamagotchi_10px.png",
     name="Tamagotchi",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="tamagotchi_p1_app",

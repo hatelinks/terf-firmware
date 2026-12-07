@@ -5,7 +5,7 @@ App(
     entry_point="marauder_app",
     requires=["gui"],
     stack_size=2 * 1024,
-    icon="A_Wifi_14",
+    icon="A_Marauder_14",
     order=66,
     fap_category="WiFi",
 )

@@ -1,5 +1,6 @@
 App(
     appid="ultrasonic",
+    fap_icon="ultrasonic_10px.png",
     name="Ultrasonic",
     apptype=FlipperAppType.EXTERNAL,
     entry_point="ultrasonic_app",

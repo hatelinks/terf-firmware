@@ -1,5 +1,6 @@
 App(
     appid="proto_pirate",
+    fap_icon="protopirate_10px.png",
     name="ProtoPirate",
     apptype=FlipperAppType.MENUEXTERNAL,
     entry_point="protopirate_app",

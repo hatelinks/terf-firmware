@@ -26,7 +26,8 @@ Early development. Expect breaking changes. Back up the full flash before the fi
 - **Controls built for the wheel.** Interrupt-driven rotary encoder, push, and a back key, with
   gestures such as home, lock and screenshot ([docs/INPUT_T_EMBED.md](docs/INPUT_T_EMBED.md)).
 - **Bruce JavaScript API.** Runs Bruce-compatible `.js` scripts next to the Flipper JS runtime.
-- **Color UI** on the 320x170 display.
+- **Color UI** on the 320x170 display, with a main menu sized for the wheel and its own TERF mark
+  in place of the Flipper mascot.
 - **Speed.** A perf probe and a CI perf budget keep frame time and size under control.
 - **Radios and interfaces:** Sub-GHz (CC1101), NFC (PN532), nRF24L01, infrared, BLE, Wi-Fi, USB,
   microphone, RGB ring, microSD.

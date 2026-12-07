@@ -74,7 +74,7 @@ SCENES = {
     "Lockscreen": {
         "keep": [(0, 0, 60, 64), (60, 0, 68, 20)],
         "tile": (0, 20, 60, 20),
-        "mark": (82, 26, 32),
+        "mark": (90, 40, 24),
     },
     "DolphinCommon_56x48": {"mark": (6, 2, 44)},
     "DolphinNice_96x59": {"mark": (24, 4, 50), "badge": ("check", 78, 10, 16)},

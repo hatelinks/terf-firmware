@@ -38,6 +38,9 @@
 /* Whether the SD was mounted before we took it over — restored on leave.
  * Single-instance scene, so a file-static is fine. */
 static bool s_sd_was_mounted = false;
+/* Idle deep sleep would cut the host off mid-write, so it is held off while
+ * the card is exported. */
+static bool s_insomnia_held = false;
 static QflipperBridgePcLinkMode s_pc_link_before_storage =
     QflipperBridgePcLinkNativeSerial;
 
@@ -77,6 +80,8 @@ static bool desktop_usb_storage_enter(Desktop* desktop, const char** error_msg) 
         return false;
     }
 
+    furi_hal_power_insomnia_enter();
+    s_insomnia_held = true;
     return true;
 }
 
@@ -86,6 +91,11 @@ static void desktop_usb_storage_leave(Desktop* desktop) {
      * the SD on the firmware side. */
     furi_hal_usb_msc_stop();
     furi_delay_ms(1500);
+
+    if(s_insomnia_held) {
+        furi_hal_power_insomnia_exit();
+        s_insomnia_held = false;
+    }
 
     if(s_sd_was_mounted) {
         FS_Error err = storage_sd_mount(desktop->storage);

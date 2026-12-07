@@ -6,6 +6,7 @@
 
 #include <furi.h>
 #include <string.h>
+#include <esp_timer.h>
 
 #include "furi_hal_sd.h"
 #include "class/msc/msc.h"
@@ -25,6 +26,8 @@ static volatile bool s_removal_locked = false;
  * polling and the volume never reappears until the next reboot. */
 static volatile bool s_signal_medium_change = false;
 
+static FuriHalUsbMscStats s_stats;
+
 bool furi_hal_usb_msc_start(void) {
     if(s_active) return true;
 
@@ -38,6 +41,7 @@ bool furi_hal_usb_msc_start(void) {
     }
 
     s_removal_locked = false;
+    memset(&s_stats, 0, sizeof(s_stats));
     /* Arm the unit-attention shot before flipping active. The next host
      * TEST UNIT READY will fail with UNIT ATTENTION / 0x28 / 0x00, forcing
      * the host to re-probe the drive instead of trusting its cached "no
@@ -71,6 +75,12 @@ bool furi_hal_usb_msc_is_removal_locked(void) {
     return s_removal_locked;
 }
 
+void furi_hal_usb_msc_get_stats(FuriHalUsbMscStats* out) {
+    if(!out) return;
+    *out = s_stats;
+    out->last_sd_error = furi_hal_sd_raw_last_error();
+}
+
 /* ─────────────────────────────────────────────────────────────────────
  * TinyUSB MSC SCSI callbacks
  *
@@ -96,6 +106,7 @@ void tud_msc_inquiry_cb(uint8_t lun, uint8_t vendor_id[8], uint8_t product_id[16
 
 bool tud_msc_test_unit_ready_cb(uint8_t lun) {
     (void)lun;
+    s_stats.test_unit_ready++;
     if(!s_active) {
         /* TinyUSB auto-fills sense = NOT_READY / MEDIUM_NOT_PRESENT (the
          * "stick was unplugged" signal) when we return false here and the
@@ -181,8 +192,20 @@ int32_t tud_msc_read10_cb(uint8_t lun, uint32_t lba, uint32_t offset, void* buff
     }
 
     const uint32_t count = bufsize / block_size;
-    if(!furi_hal_sd_read_sectors_raw(lba, buffer, count)) {
-        FURI_LOG_E(TAG, "read10 failed: lba=%" PRIu32 " count=%" PRIu32, lba, count);
+    const int64_t t0 = esp_timer_get_time();
+    const bool ok = furi_hal_sd_read_sectors_raw(lba, buffer, count);
+    const uint32_t took_us = (uint32_t)(esp_timer_get_time() - t0);
+    s_stats.reads++;
+    s_stats.last_lba = lba;
+    if(took_us > s_stats.max_read_us) s_stats.max_read_us = took_us;
+    if(!ok) {
+        s_stats.read_errors++;
+        FURI_LOG_E(
+            TAG,
+            "read10 failed: lba=%" PRIu32 " count=%" PRIu32 " err=0x%" PRIx32,
+            lba,
+            count,
+            (uint32_t)furi_hal_sd_raw_last_error());
         return -1;
     }
     return (int32_t)bufsize;
@@ -211,8 +234,16 @@ int32_t tud_msc_write10_cb(uint8_t lun, uint32_t lba, uint32_t offset, uint8_t* 
     }
 
     const uint32_t count = bufsize / block_size;
+    s_stats.writes++;
+    s_stats.last_lba = lba;
     if(!furi_hal_sd_write_sectors_raw(lba, buffer, count)) {
-        FURI_LOG_E(TAG, "write10 failed: lba=%" PRIu32 " count=%" PRIu32, lba, count);
+        s_stats.write_errors++;
+        FURI_LOG_E(
+            TAG,
+            "write10 failed: lba=%" PRIu32 " count=%" PRIu32 " err=0x%" PRIx32,
+            lba,
+            count,
+            (uint32_t)furi_hal_sd_raw_last_error());
         return -1;
     }
     return (int32_t)bufsize;
@@ -230,6 +261,8 @@ int32_t tud_msc_scsi_cb(uint8_t lun, uint8_t const scsi_cmd[16], void* buffer, u
 
 #else /* !ESP32-S3 / S2 */
 
+#include <string.h>
+
 bool furi_hal_usb_msc_start(void) {
     return false;
 }
@@ -237,6 +270,9 @@ void furi_hal_usb_msc_stop(void) {
 }
 bool furi_hal_usb_msc_is_active(void) {
     return false;
+}
+void furi_hal_usb_msc_get_stats(FuriHalUsbMscStats* out) {
+    if(out) memset(out, 0, sizeof(*out));
 }
 
 #endif

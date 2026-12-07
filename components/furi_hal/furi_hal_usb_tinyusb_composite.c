@@ -120,7 +120,7 @@ static const uint8_t s_composite_config_desc[] = {
     /* CDC */
     TUD_CDC_DESCRIPTOR(
         ITF_NUM_CDC_NOTIF,
-        5 /* iInterface = "Flipper Serial" */,
+        5 /* iInterface = "TERF Serial" */,
         CDC_EP_NOTIF,
         CDC_EP_NOTIF_SIZE,
         CDC_EP_OUT,
@@ -129,7 +129,7 @@ static const uint8_t s_composite_config_desc[] = {
     /* MSC */
     TUD_MSC_DESCRIPTOR(
         ITF_NUM_LAST,
-        6 /* iInterface = "Flipper Storage" */,
+        6 /* iInterface = "TERF Storage" */,
         MSC_EP_OUT,
         MSC_EP_IN,
         MSC_EP_BUF_SIZE),
@@ -157,7 +157,7 @@ static const uint8_t s_composite_u2f_config_desc[] = {
     /* CDC */
     TUD_CDC_DESCRIPTOR(
         ITF_NUM_CDC_NOTIF,
-        5 /* iInterface = "Flipper Serial" */,
+        5 /* iInterface = "TERF Serial" */,
         CDC_EP_NOTIF,
         CDC_EP_NOTIF_SIZE,
         CDC_EP_OUT,
@@ -255,12 +255,12 @@ bool furi_hal_usb_composite_install(
     }
 
     /* Strings */
-    const char* manuf_str = (manuf && manuf[0]) ? manuf : "Flipper Devices Inc.";
+    const char* manuf_str = (manuf && manuf[0]) ? manuf : "TERF";
     const char* product_str = (product && product[0]) ? product : furi_hal_version_get_name_ptr();
-    if(!product_str || !product_str[0]) product_str = "Flipper Zero";
+    if(!product_str || !product_str[0]) product_str = "TERF";
     snprintf(s_manuf, sizeof(s_manuf), "%s", manuf_str);
     snprintf(s_product, sizeof(s_product), "%s", product_str);
-    snprintf(s_serial, sizeof(s_serial), "FZESP32");
+    snprintf(s_serial, sizeof(s_serial), "TERF");
 
     s_string_descriptor[0] = (const char[]){0x09, 0x04};
     s_string_descriptor[1] = s_manuf;

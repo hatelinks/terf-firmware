@@ -769,6 +769,12 @@ bool furi_hal_sd_release_fatfs(void) {
     return true;
 }
 
+static volatile int32_t sd_raw_last_error = 0;
+
+int32_t furi_hal_sd_raw_last_error(void) {
+    return sd_raw_last_error;
+}
+
 bool furi_hal_sd_read_sectors_raw(uint32_t sector, void* buf, uint32_t count) {
     if(!sd_initialized || sd_card == NULL || buf == NULL) return false;
 
@@ -796,6 +802,7 @@ bool furi_hal_sd_read_sectors_raw(uint32_t sector, void* buf, uint32_t count) {
     }
 
     furi_hal_spi_bus_unlock();
+    if(err != ESP_OK) sd_raw_last_error = err;
     return err == ESP_OK;
 }
 
@@ -826,6 +833,7 @@ bool furi_hal_sd_write_sectors_raw(uint32_t sector, const void* buf, uint32_t co
     }
 
     furi_hal_spi_bus_unlock();
+    if(err != ESP_OK) sd_raw_last_error = err;
     return err == ESP_OK;
 }
 

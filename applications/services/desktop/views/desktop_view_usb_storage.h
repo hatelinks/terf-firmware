@@ -22,6 +22,7 @@ struct DesktopUsbStorageView {
 typedef struct {
     DesktopUsbStorageState state;
     const char* error_msg;
+    char stats[40];
 } DesktopUsbStorageViewModel;
 
 void desktop_usb_storage_set_callback(
@@ -33,6 +34,9 @@ void desktop_usb_storage_set_state(
     DesktopUsbStorageView* usb_storage,
     DesktopUsbStorageState state,
     const char* error_msg);
+
+/** Set the one-line host traffic summary shown while active (NULL clears). */
+void desktop_usb_storage_set_stats(DesktopUsbStorageView* usb_storage, const char* stats);
 
 View* desktop_usb_storage_get_view(DesktopUsbStorageView* usb_storage);
 DesktopUsbStorageView* desktop_usb_storage_alloc(void);

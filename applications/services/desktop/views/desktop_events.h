@@ -54,6 +54,7 @@ typedef enum {
     DesktopLockMenuEventOpenDisplay,
     DesktopLockMenuEventOpenPower,
     DesktopLockMenuEventWebFs,
+    DesktopLockMenuEventAirplaneToggle,
 
     DesktopMeshClientsEventPair,
     DesktopMeshClientsEventRemove,

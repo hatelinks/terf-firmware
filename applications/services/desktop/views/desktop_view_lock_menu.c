@@ -15,28 +15,13 @@
 #include "../helpers/qflipper_bridge.h"
 #include "desktop_view_lock_menu.h"
 #include "desktop_quick_draw.h"
+#include "../desktop_cc_tiles.h"
+#include <furi_hal_light.h>
 
 /* Two selectable Control Centers: T-Embed restores the exact OFW scrolling
  * menu saved on August 28 before the Momentum port, while Momentum keeps its
  * exact fixed eight-tile composition. */
 
-typedef enum {
-    CcBluetooth,
-    CcWifi,
-    CcDarkMode,
-    CcWake,
-    CcPcLink,
-    CcLock,
-    CcSettings,
-    CcUsbStorage,
-    CcWebFs,
-    CcMesh,
-    CcBattery,
-    CcBrightness,
-    CcVolume,
-    CcFastSpi,
-    CcIdCount,
-} CcId;
 
 /* Exact control order and geometry from official Momentum's Control Center.
  * The input policy is adapted for the T-Embed wheel, but this fixed set must
@@ -85,7 +70,15 @@ static const CcInfo cc_info[CcIdCount] = {
     [CcBrightness] = {CcKindSlider, "Bright", &I_CC_Brightness_16x16, 0},
     [CcVolume] = {CcKindSlider, "Volume", &I_CC_Volume_16x16, 0},
     [CcFastSpi] = {CcKindToggle, "80 MHz", NULL, 0},
+    [CcStealth] = {CcKindToggle, "Sound", NULL, DesktopLockMenuEventStealthToggle},
+    [CcLedRing] = {CcKindToggle, "LED", NULL, 0},
+    [CcFlashlight] = {CcKindToggle, "Light", NULL, 0},
+    [CcAirplane] = {CcKindToggle, "Radio off", NULL, DesktopLockMenuEventAirplaneToggle},
 };
+
+/* Flashlight: ring white at full power and the backlight at maximum until
+ * switched off again. An explicit user action, so it uses the system path. */
+static bool s_flashlight = false;
 
 #define OFW_MENU_VISIBLE 3
 #define CC_BRIGHTNESS_MIN 0.20f
@@ -131,21 +124,43 @@ static void cc_spi_test_finish(bool keep) {
 /* Used while formatting the OFW list's live Brightness/Volume labels. */
 static float cc_slider_value(CcId id);
 
-static void cc_build_items(bool usb_available) {
-    s_count = 0;
-    /* Brightness is set here and nowhere else, so it comes first. */
-    s_items[s_count++] = CcBrightness;
-    s_items[s_count++] = CcVolume;
-    if(usb_available) {
-        s_items[s_count++] = CcPcLink;
-        s_items[s_count++] = CcUsbStorage;
+static bool cc_led_ring_on(void) {
+    return s_notification && s_notification->settings.led_ring_enabled;
+}
+
+static void cc_led_ring_toggle(NotificationApp* n) {
+    if(!n) return;
+    n->settings.led_ring_enabled = !n->settings.led_ring_enabled;
+    s_flashlight = false;
+    notification_apply_led_color(n);
+    notification_message_save_settings(n);
+}
+
+static void cc_flashlight_toggle(NotificationApp* n) {
+    s_flashlight = !s_flashlight;
+    if(s_flashlight) {
+        furi_hal_light_set_rgb_all_system(255, 255, 255);
+        furi_hal_light_set_backlight_system(255);
+    } else if(n) {
+        notification_apply_led_color(n);
+        notification_message(n, &sequence_display_backlight_force_on);
     }
-    s_items[s_count++] = CcBluetooth;
-    s_items[s_count++] = CcWifi;
-    s_items[s_count++] = CcWebFs;
-    s_items[s_count++] = CcMesh;
-    s_items[s_count++] = CcWake;
-    s_items[s_count++] = CcFastSpi;
+}
+
+static void cc_build_items(bool usb_available) {
+    /* Layout from Desktop settings: hidden tiles have position 0. */
+    DesktopCcTiles tiles;
+    desktop_cc_tiles_load(&tiles);
+
+    s_count = 0;
+    for(uint8_t pos = 1; pos <= CcIdCount; pos++) {
+        for(uint8_t id = 0; id < CcIdCount; id++) {
+            if(tiles.position[id] != pos) continue;
+            if(!usb_available && (id == CcPcLink || id == CcUsbStorage)) continue;
+            if(id == CcLedRing && furi_hal_light_pixel_count() == 0) continue;
+            s_items[s_count++] = (CcId)id;
+        }
+    }
 }
 
 static void cc_scroll_to(DesktopLockMenuViewModel* model) {
@@ -221,6 +236,23 @@ static void cc_ofw_label(
             text_size,
             "Display: %u MHz",
             (unsigned)(furi_hal_display_get_spi_speed() / 1000000));
+        break;
+    case CcStealth:
+        snprintf(
+            text,
+            text_size,
+            "Sound: %s",
+            furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode) ? "OFF" : "ON");
+        break;
+    case CcLedRing:
+        snprintf(text, text_size, "LED Ring: %s", cc_led_ring_on() ? "ON" : "OFF");
+        break;
+    case CcFlashlight:
+        snprintf(text, text_size, "Flashlight: %s", s_flashlight ? "ON" : "OFF");
+        break;
+    case CcAirplane:
+        snprintf(
+            text, text_size, "Radio: %s", (model->bt_on || model->wifi_on) ? "ON" : "OFF");
         break;
     default:
         text[0] = '\0';
@@ -413,23 +445,7 @@ static void cc_draw_ofw(Canvas* canvas, const DesktopLockMenuViewModel* model) {
 }
 
 static void cc_quick_row(DesktopQuickRow* row, const DesktopLockMenuViewModel* model, CcId id) {
-    static const char* const labels[CcIdCount] = {
-        [CcBluetooth] = "Bluetooth",
-        [CcWifi] = "WiFi",
-        [CcDarkMode] = "Dark mode",
-        [CcWake] = "Wake",
-        [CcPcLink] = "PC Link",
-        [CcLock] = "Lock",
-        [CcSettings] = "Settings",
-        [CcUsbStorage] = "USB storage",
-        [CcWebFs] = "Web files",
-        [CcMesh] = "Mesh clients",
-        [CcBattery] = "Battery",
-        [CcBrightness] = "Brightness",
-        [CcVolume] = "Volume",
-        [CcFastSpi] = "Display 80 MHz",
-    };
-    row->label = labels[id];
+    row->label = desktop_cc_tile_name(id);
     row->value = 0;
     row->on = false;
     switch(cc_info[id].kind) {
@@ -439,12 +455,16 @@ static void cc_quick_row(DesktopQuickRow* row, const DesktopLockMenuViewModel* m
         break;
     case CcKindToggle:
         row->kind = DesktopQuickRowToggle;
-        row->on = id == CcBluetooth ? model->bt_on :
-                  id == CcWifi      ? model->wifi_on :
-                  id == CcDarkMode  ? model->dark_on :
-                  id == CcWake      ? model->wake_on :
-                  id == CcPcLink    ? model->qflipper_on :
-                                      furi_hal_display_get_spi_speed() > 40000000;
+        row->on = id == CcBluetooth  ? model->bt_on :
+                  id == CcWifi       ? model->wifi_on :
+                  id == CcDarkMode   ? model->dark_on :
+                  id == CcWake       ? model->wake_on :
+                  id == CcPcLink     ? model->qflipper_on :
+                  id == CcStealth    ? !furi_hal_rtc_is_flag_set(FuriHalRtcFlagStealthMode) :
+                  id == CcLedRing    ? cc_led_ring_on() :
+                  id == CcFlashlight ? s_flashlight :
+                  id == CcAirplane   ? !(model->bt_on || model->wifi_on) :
+                                       furi_hal_display_get_spi_speed() > 40000000;
         break;
     default:
         row->kind = DesktopQuickRowAction;
@@ -826,6 +846,14 @@ bool desktop_lock_menu_input_callback(InputEvent* event, void* context) {
                 s_spi_test = true;
             } else {
                 desktop_lock_menu_show_message(lock_menu, "80 MHz not available", NULL);
+            }
+            with_view_model(
+                lock_menu->view, DesktopLockMenuViewModel * model, { UNUSED(model); }, true);
+        } else if(selected == CcLedRing || selected == CcFlashlight) {
+            if(selected == CcLedRing) {
+                cc_led_ring_toggle(lock_menu->notification);
+            } else {
+                cc_flashlight_toggle(lock_menu->notification);
             }
             with_view_model(
                 lock_menu->view, DesktopLockMenuViewModel * model, { UNUSED(model); }, true);

@@ -32,6 +32,8 @@ typedef struct {
     NotificationApp* notification;
     /* The alarm's own sound settings, stored apart from the system volume. */
     NotificationAlarmSettings alarm;
+    /* Debounces the alarm preview so wheel turns never fill the queue. */
+    FuriTimer* alarm_preview_timer;
     ViewDispatcher* view_dispatcher;
     VariableItemList* variable_item_list;
     NotificationColorPicker* color_picker;
@@ -123,9 +125,17 @@ const uint32_t sleep_value[SLEEP_COUNT] =
 
 // --- ALARM ---
 
-static void alarm_preview(NotificationAppSettings* app) {
+static void alarm_preview_timer_callback(void* context) {
+    NotificationAppSettings* app = context;
     notification_alarm_settings_apply(&app->alarm);
     notification_message(app->notification, notification_alarm_sequence(app->alarm.sound));
+}
+
+static void alarm_preview(NotificationAppSettings* app) {
+    /* Applied at once so the value is live; the sound plays once the wheel
+     * rests, instead of queueing a one-second sequence per click. */
+    notification_alarm_settings_apply(&app->alarm);
+    furi_timer_start(app->alarm_preview_timer, furi_ms_to_ticks(400));
 }
 
 static void alarm_volume_changed(VariableItem* item) {
@@ -653,6 +663,8 @@ static NotificationAppSettings* alloc_settings(void) {
     app->picker_prev_selected = 0;
     app->notification = furi_record_open(RECORD_NOTIFICATION);
     notification_alarm_settings_load(&app->alarm);
+    app->alarm_preview_timer =
+        furi_timer_alloc(alarm_preview_timer_callback, FuriTimerTypeOnce, app);
 
     app->variable_item_list = variable_item_list_alloc();
     View* view = variable_item_list_get_view(app->variable_item_list);
@@ -991,6 +1003,8 @@ static void build_settings_list(NotificationAppSettings* app) {
 
 
 static void free_settings(NotificationAppSettings* app) {
+    furi_timer_stop(app->alarm_preview_timer);
+    furi_timer_free(app->alarm_preview_timer);
     view_dispatcher_remove_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_LIST);
     view_dispatcher_remove_view(app->view_dispatcher, NOTIFICATION_SETTINGS_VIEW_PICKER);
     variable_item_list_free(app->variable_item_list);

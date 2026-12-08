@@ -19,6 +19,7 @@
 #include "lib/doomgeneric/doomkeys.h"
 #include "lib/doomgeneric/doomtype.h"
 #include "lib/doomgeneric/doom_i2s.h"
+#include "../game_common/game_data.h"
 
 /* Splash image (320x170 RGB565, byte-swapped for ST7789). */
 extern const uint16_t doom_splash_rgb565[320 * 170];
@@ -32,7 +33,10 @@ extern boolean menuactive;
 extern int     messageToPrint;
 boolean M_MenuHasParent(void);
 
-#define DOOM_WAD_PATH "/ext/apps_data/doom/doom1.wad"
+/* IWADs live here. The engine identifies the game by the file name, so keep
+ * the original names: doom1.wad, doom.wad, doom2.wad, plutonia.wad, tnt.wad,
+ * freedoom1.wad, freedoom2.wad, chex.wad. */
+#define DOOM_WAD_DIR "/ext/apps_data/doom"
 
 #define TAG "Doom"
 
@@ -163,14 +167,6 @@ static void doom_input_callback(const void* value, void* ctx) {
     }
 }
 
-static bool doom_wad_present(void) {
-    Storage* storage = furi_record_open(RECORD_STORAGE);
-    FileInfo info;
-    FS_Error err = storage_common_stat(storage, DOOM_WAD_PATH, &info);
-    furi_record_close(RECORD_STORAGE);
-    return err == FSE_OK && (info.flags & FSF_DIRECTORY) == 0;
-}
-
 int32_t doom_app(void* p) {
     UNUSED(p);
 
@@ -180,27 +176,34 @@ int32_t doom_app(void* p) {
     app.release_fire = furi_timer_alloc(doom_release_fire_cb, FuriTimerTypeOnce, NULL);
     app.release_use = furi_timer_alloc(doom_release_use_cb, FuriTimerTypeOnce, NULL);
     app.gui = furi_record_open(RECORD_GUI);
-    app.input = furi_record_open(RECORD_INPUT_EVENTS);
-    app.input_sub = furi_pubsub_subscribe(app.input, doom_input_callback, &app);
 
-    if(!doom_wad_present()) {
-        DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
-        DialogMessage* msg = dialog_message_alloc();
-        dialog_message_set_header(msg, "Doom", 64, 2, AlignCenter, AlignTop);
-        dialog_message_set_text(
-            msg,
-            "Copy doom1.wad to:\n/ext/apps_data/doom/",
-            64, 32, AlignCenter, AlignCenter);
-        dialog_message_set_buttons(msg, NULL, NULL, "OK");
-        dialog_message_show(dialogs, msg);
-        dialog_message_free(msg);
-        furi_record_close(RECORD_DIALOGS);
+    /* Pick the IWAD before taking over the display: the file browser needs
+     * the GUI. */
+    static char wad_path[160];
+    FuriString* wad = furi_string_alloc();
+    bool have_wad = game_data_pick(
+        "Doom",
+        DOOM_WAD_DIR,
+        ".wad",
+        "Copy doom1.wad or\nfreedoom1.wad to:\n/ext/apps_data/doom/",
+        wad);
+    strlcpy(wad_path, furi_string_get_cstr(wad), sizeof(wad_path));
+    furi_string_free(wad);
 
-        furi_pubsub_unsubscribe(app.input, app.input_sub);
-        furi_record_close(RECORD_INPUT_EVENTS);
+    if(!have_wad) {
+        furi_timer_free(app.release_left);
+        furi_timer_free(app.release_right);
+        furi_timer_free(app.release_fire);
+        furi_timer_free(app.release_use);
         furi_record_close(RECORD_GUI);
         return 0;
     }
+    FURI_LOG_I(TAG, "IWAD %s", wad_path);
+
+    /* Subscribe only now, so keys pressed in the file browser never reach
+     * Doom's key queue. */
+    app.input = furi_record_open(RECORD_INPUT_EVENTS);
+    app.input_sub = furi_pubsub_subscribe(app.input, doom_input_callback, &app);
 
     /* Take exclusive display access — GUI service suspends its own commits. */
     app.canvas = gui_direct_draw_acquire(app.gui);
@@ -265,8 +268,7 @@ int32_t doom_app(void* p) {
      * (WAD loaded, menu ready) — we then pump doomgeneric_Tick() in a loop. */
     char arg0[] = "doom";
     char arg_iwad[] = "-iwad";
-    char arg_wad[] = DOOM_WAD_PATH;
-    char* argv[] = {arg0, arg_iwad, arg_wad, NULL};
+    char* argv[] = {arg0, arg_iwad, wad_path, NULL};
     int argc = 3;
 
     doomgeneric_Create(argc, argv);

@@ -55,7 +55,7 @@ static void radio_region_changed(VariableItem* item) {
     furi_hal_region_set_id((FuriHalRegionId)index);
 }
 
-const char* const tx_power_text[] = {
+static const char* const tx_power_text[] = {
     "Normal",
     "Max",
 };

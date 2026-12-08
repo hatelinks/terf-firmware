@@ -3,6 +3,7 @@
 #include <string.h>
 #include <assets_icons.h>
 #include <momentum/settings.h>
+#include <furi_hal_region.h>
 
 #define TAG "GuiSrv"
 
@@ -317,6 +318,30 @@ static void gui_redraw_native(Gui* gui, ViewPort* view_port, bool overlay) {
     }
 }
 
+/* While an app holds full transmit power, mark it in the top-right corner of
+ * every frame: full-screen apps hide the status bar and its icon. */
+static void gui_redraw_tx_boost(Gui* gui, bool native) {
+    if(!furi_hal_region_tx_boost_active()) return;
+    if(native) {
+        canvas_frame_set_compat(gui->canvas);
+    } else {
+        canvas_set_orientation(gui->canvas, CanvasOrientationHorizontal);
+        canvas_frame_set(gui->canvas, 0, 0, GUI_DISPLAY_WIDTH, GUI_DISPLAY_HEIGHT);
+    }
+    const int32_t x = GUI_DISPLAY_WIDTH - 11;
+    canvas_set_color(gui->canvas, ColorWhite);
+    canvas_draw_box(gui->canvas, x - 1, 0, 12, 10);
+    canvas_set_color(gui->canvas, ColorBlack);
+    canvas_draw_frame(gui->canvas, x - 1, 0, 12, 10);
+    /* Antenna mast with an up arrow, as in the status bar icon. */
+    canvas_draw_line(gui->canvas, x + 2, 3, x + 2, 8);
+    canvas_draw_line(gui->canvas, x + 0, 1, x + 2, 3);
+    canvas_draw_line(gui->canvas, x + 4, 1, x + 2, 3);
+    canvas_draw_line(gui->canvas, x + 7, 2, x + 7, 8);
+    canvas_draw_line(gui->canvas, x + 5, 4, x + 7, 2);
+    canvas_draw_line(gui->canvas, x + 7, 2, x + 9, 4);
+}
+
 static void gui_redraw(Gui* gui) {
     furi_assert(gui);
     gui_lock(gui);
@@ -330,6 +355,7 @@ static void gui_redraw(Gui* gui) {
         gui->native_frame = canvas_set_native(gui->canvas, native_view_port != NULL);
         if(gui->native_frame) {
             gui_redraw_native(gui, native_view_port, true);
+            gui_redraw_tx_boost(gui, true);
             canvas_commit(gui->canvas);
             break;
         }
@@ -354,6 +380,7 @@ static void gui_redraw(Gui* gui) {
         }
 
         gui_redraw_overlay(gui);
+        gui_redraw_tx_boost(gui, false);
         canvas_commit(gui->canvas);
     } while(false);
 

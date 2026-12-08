@@ -12,33 +12,45 @@ typedef struct {
     Desktop* desktop;
     ViewDispatcher* view_dispatcher;
     VariableItemList* variable_item_list;
+    VariableItemList* tiles_list;
     DesktopSettings settings;
     DesktopCcTiles tiles;
-    uint8_t tile_first_row;
-    /* Row labels are kept by pointer, so they live with the app. */
-    char tile_labels[CcIdCount][24];
+    /* Value text is kept by pointer, so it lives with the app. */
+    char tile_values[CcIdCount][16];
 } ShortcutSettingsApp;
 
-/* Tile rows: "Off" or a place 1..CcIdCount in the T-Embed Control Center. */
-static void cc_tile_position_text(VariableItem* item, uint8_t position) {
-    char text[8];
+enum {
+    ViewMain = 0,
+    ViewTiles = 1,
+};
+
+/* Tile rows: "Hidden" or "Position N" in the T-Embed Control Center list. */
+static void cc_tile_position_text(ShortcutSettingsApp* app, VariableItem* item, uint8_t id) {
+    const uint8_t position = app->tiles.position[id];
     if(position == 0) {
-        variable_item_set_current_value_text(item, "Off");
+        snprintf(app->tile_values[id], sizeof(app->tile_values[id]), "Hidden");
     } else {
-        snprintf(text, sizeof(text), "%u", position);
-        variable_item_set_current_value_text(item, text);
+        snprintf(app->tile_values[id], sizeof(app->tile_values[id]), "Position %u", position);
     }
+    variable_item_set_current_value_text(item, app->tile_values[id]);
 }
 
 static void shortcut_settings_cc_tile_changed(VariableItem* item) {
     ShortcutSettingsApp* app = variable_item_get_context(item);
-    const uint8_t row = variable_item_list_get_selected_item_index(app->variable_item_list);
-    if(row < app->tile_first_row) return;
-    const uint8_t id = row - app->tile_first_row;
+    const uint8_t id = variable_item_list_get_selected_item_index(app->tiles_list);
     if(id >= CcIdCount) return;
-    const uint8_t position = variable_item_get_current_value_index(item);
-    app->tiles.position[id] = position;
-    cc_tile_position_text(item, position);
+    app->tiles.position[id] = variable_item_get_current_value_index(item);
+    cc_tile_position_text(app, item, id);
+}
+
+static uint32_t shortcut_settings_tiles_back(void* context) {
+    UNUSED(context);
+    return ViewMain;
+}
+
+static void shortcut_settings_main_enter(void* context, uint32_t index) {
+    ShortcutSettingsApp* app = context;
+    if(index == 2) view_dispatcher_switch_to_view(app->view_dispatcher, ViewTiles);
 }
 
 static const char* const hold_ok_action_text[DesktopHoldOkActionCount] = {
@@ -121,35 +133,42 @@ int32_t desktop_settings_app(void* p) {
     variable_item_set_current_value_index(hold_ok_item, value_index);
     variable_item_set_current_value_text(hold_ok_item, hold_ok_action_text[value_index]);
 
-    /* Control Center tiles (T-Embed style): show, hide and order each one. */
+    /* Opens the tile list: show, hide and order each Control Center tile. */
+    VariableItem* tiles_item =
+        variable_item_list_add(app->variable_item_list, "Control Center tiles", 1, NULL, app);
+    variable_item_set_current_value_text(tiles_item, "Open");
+    variable_item_list_set_enter_callback(
+        app->variable_item_list, shortcut_settings_main_enter, app);
+
     desktop_cc_tiles_load(&app->tiles);
-    app->tile_first_row = 2;
+    app->tiles_list = variable_item_list_alloc();
+    variable_item_list_set_header(app->tiles_list, "Control Center tiles");
     for(uint8_t id = 0; id < CcIdCount; id++) {
-        snprintf(
-            app->tile_labels[id],
-            sizeof(app->tile_labels[id]),
-            "CC: %s",
-            desktop_cc_tile_name((CcId)id));
         VariableItem* item = variable_item_list_add(
-            app->variable_item_list,
-            app->tile_labels[id],
+            app->tiles_list,
+            desktop_cc_tile_name((CcId)id),
             CcIdCount + 1,
             shortcut_settings_cc_tile_changed,
             app);
         variable_item_set_current_value_index(item, app->tiles.position[id]);
-        cc_tile_position_text(item, app->tiles.position[id]);
+        cc_tile_position_text(app, item, id);
     }
+    View* tiles_view = variable_item_list_get_view(app->tiles_list);
+    view_set_previous_callback(tiles_view, shortcut_settings_tiles_back);
 
     view_dispatcher_add_view(
-        app->view_dispatcher, 0, variable_item_list_get_view(app->variable_item_list));
-    view_dispatcher_switch_to_view(app->view_dispatcher, 0);
+        app->view_dispatcher, ViewMain, variable_item_list_get_view(app->variable_item_list));
+    view_dispatcher_add_view(app->view_dispatcher, ViewTiles, tiles_view);
+    view_dispatcher_switch_to_view(app->view_dispatcher, ViewMain);
     view_dispatcher_run(app->view_dispatcher);
 
     desktop_api_set_settings(app->desktop, &app->settings);
     desktop_cc_tiles_save(&app->tiles);
 
-    view_dispatcher_remove_view(app->view_dispatcher, 0);
+    view_dispatcher_remove_view(app->view_dispatcher, ViewMain);
+    view_dispatcher_remove_view(app->view_dispatcher, ViewTiles);
     variable_item_list_free(app->variable_item_list);
+    variable_item_list_free(app->tiles_list);
     view_dispatcher_free(app->view_dispatcher);
     furi_record_close(RECORD_DESKTOP);
     furi_record_close(RECORD_GUI);

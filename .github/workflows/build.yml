@@ -66,6 +66,9 @@ jobs:
           . "$ESP_IDF_EXPORT_SCRIPT"
           python tools/refresh_sdcard_faps.py sdcard.zip sdcard-built.zip
 
+      - name: Check SD card app imports
+        run: python3 tools/check_fap_imports.py sdcard-built.zip
+
       - name: Package
         run: |
           . "$ESP_IDF_EXPORT_SCRIPT"

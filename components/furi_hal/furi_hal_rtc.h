@@ -102,6 +102,25 @@ void furi_hal_rtc_set_heap_track_mode(FuriHalRtcHeapTrackMode mode);
 
 void furi_hal_rtc_get_datetime(DateTime* datetime);
 void furi_hal_rtc_set_datetime(DateTime* datetime);
+
+/* ---- Daily alarm (hour and minute, local time) ---- */
+
+typedef void (*FuriHalRtcAlarmCallback)(void* context);
+
+/** Load the stored alarm and start the minute check. Called from furi_hal_init(). */
+void furi_hal_rtc_alarm_init(void);
+
+/** Set the alarm time (NULL keeps it) and switch it on or off. Stored. */
+void furi_hal_rtc_set_alarm(const DateTime* datetime, bool enabled);
+
+/** Alarm time in datetime (date fields: today). Returns whether it is on. */
+bool furi_hal_rtc_get_alarm(DateTime* datetime);
+
+/** Called once when the alarm time is reached, also after the alarm woke the device. */
+void furi_hal_rtc_set_alarm_callback(FuriHalRtcAlarmCallback callback, void* context);
+
+/** Arm a timer wake-up for the next alarm before deep sleep. */
+void furi_hal_rtc_alarm_prepare_sleep(void);
 /** Accept the ESP system clock as authoritative (for example after one-shot
  * SNTP). ESP-IDF keeps this clock backed by the ESP32 RTC timer through deep
  * sleep; this also clears the manual offset maintained by the Flipper shim. */

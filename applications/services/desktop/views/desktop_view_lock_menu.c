@@ -17,6 +17,8 @@
 #include "desktop_quick_draw.h"
 #include "../desktop_cc_tiles.h"
 #include <furi_hal_light.h>
+#include <power/power_service/power.h>
+#include <power/power_service/power_settings.h>
 
 /* Two selectable Control Centers: T-Embed restores the exact OFW scrolling
  * menu saved on August 28 before the Momentum port, while Momentum keeps its
@@ -74,7 +76,55 @@ static const CcInfo cc_info[CcIdCount] = {
     [CcLedRing] = {CcKindToggle, "LED", NULL, 0},
     [CcFlashlight] = {CcKindToggle, "Light", NULL, 0},
     [CcAirplane] = {CcKindToggle, "Radio off", NULL, DesktopLockMenuEventAirplaneToggle},
+    [CcProfile] = {CcKindAction, "Profile", NULL, 0},
 };
+
+/* Power profile tile: cycles Economy -> Balanced -> Games. */
+static char s_profile_label[32];
+
+/* Read once from the power service and cached: the draw callback must not
+ * wait on another service's queue. */
+static int8_t s_profile = -1;
+
+static PowerProfile cc_profile_get(void) {
+    if(s_profile < 0) {
+        Power* power = furi_record_open(RECORD_POWER);
+        PowerSettings settings;
+        power_api_get_settings(power, &settings);
+        furi_record_close(RECORD_POWER);
+        s_profile = (int8_t)settings.profile;
+    }
+    return (PowerProfile)s_profile;
+}
+
+static void cc_profile_cycle(void) {
+    Power* power = furi_record_open(RECORD_POWER);
+    PowerSettings settings;
+    power_api_get_settings(power, &settings);
+    switch(settings.profile) {
+    case PowerProfileEconomy:
+        settings.profile = PowerProfileBalanced;
+        break;
+    case PowerProfileBalanced:
+        settings.profile = PowerProfileGames;
+        break;
+    default:
+        settings.profile = PowerProfileEconomy;
+        break;
+    }
+    power_api_set_settings(power, &settings);
+    furi_record_close(RECORD_POWER);
+    s_profile = (int8_t)settings.profile;
+}
+
+static const char* cc_profile_label(void) {
+    snprintf(
+        s_profile_label,
+        sizeof(s_profile_label),
+        "Profile: %s",
+        power_profile_name(cc_profile_get()));
+    return s_profile_label;
+}
 
 /* Flashlight: ring white at full power and the backlight at maximum until
  * switched off again. An explicit user action, so it uses the system path. */
@@ -254,6 +304,9 @@ static void cc_ofw_label(
         snprintf(
             text, text_size, "Radio: %s", (model->bt_on || model->wifi_on) ? "ON" : "OFF");
         break;
+    case CcProfile:
+        snprintf(text, text_size, "%s", cc_profile_label());
+        break;
     default:
         text[0] = '\0';
         break;
@@ -377,6 +430,9 @@ void desktop_lock_menu_set_states(
     bool wifi_on,
     bool wake_on,
     bool dark_on) {
+    /* Re-read here, outside the draw callback: the Power menu may have changed it. */
+    s_profile = -1;
+    cc_profile_get();
     if(!lock_menu) return;
     cc_build_items(usb_available);
     with_view_model(
@@ -468,6 +524,7 @@ static void cc_quick_row(DesktopQuickRow* row, const DesktopLockMenuViewModel* m
         break;
     default:
         row->kind = DesktopQuickRowAction;
+        if(id == CcProfile) row->label = cc_profile_label();
         break;
     }
 }
@@ -847,6 +904,10 @@ bool desktop_lock_menu_input_callback(InputEvent* event, void* context) {
             } else {
                 desktop_lock_menu_show_message(lock_menu, "80 MHz not available", NULL);
             }
+            with_view_model(
+                lock_menu->view, DesktopLockMenuViewModel * model, { UNUSED(model); }, true);
+        } else if(selected == CcProfile) {
+            cc_profile_cycle();
             with_view_model(
                 lock_menu->view, DesktopLockMenuViewModel * model, { UNUSED(model); }, true);
         } else if(selected == CcLedRing || selected == CcFlashlight) {

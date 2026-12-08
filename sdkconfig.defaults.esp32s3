@@ -143,3 +143,6 @@ CONFIG_ESP_WIFI_STATIC_TX_BUFFER_NUM=4
 # pthread_getspecific() NULL-derefs the moment a non-httpd task pushes a
 # WebSocket frame (Hotspot Arcade game change / gameplay).
 CONFIG_FREERTOS_THREAD_LOCAL_STORAGE_POINTERS=3
+
+# Power profiles fix the CPU clock through esp_pm (80/160/240 MHz).
+CONFIG_PM_ENABLE=y

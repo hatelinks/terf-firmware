@@ -1,5 +1,5 @@
-/* wolf3d_glue.h — Schnittstelle zwischen wolf3d_app.c (C) und der
- * SDL-Shim / Display-/Input-Pipeline (C++). */
+/* wolf3d_glue.h — interface between wolf3d_app.c (C) and the
+ * SDL shim / display and input pipeline (C++). */
 
 #ifndef WOLF3D_GLUE_H
 #define WOLF3D_GLUE_H
@@ -21,12 +21,12 @@ void  wolf3d_glue_setup(Gui* gui, FuriPubSub* input_events);
 void  wolf3d_glue_teardown(void);
 void  wolf3d_glue_show_splash(void);
 
-/* Wolf4SDLs Quit() macht longjmp() hierher zurück, statt exit() zu rufen. */
+/* Wolf4SDL's Quit() longjmps back here instead of calling exit(). */
 int   wolf3d_glue_set_quit_jmp(void);
 void  wolf3d_glue_do_quit(void) __attribute__((noreturn));
 
-/* Vom Renderer aufgerufen: 8-bit indexed Framebuffer (320x200) auf das
- * Panel kippen. Palette wird intern vorgehalten. */
+/* Called by the renderer: push the 8-bit indexed framebuffer (320x200)
+ * to the panel. The palette is kept internally. */
 void  wolf3d_glue_present_indexed(const uint8_t* pixels,
                                   int width, int height, int pitch);
 void  wolf3d_glue_set_palette(const uint8_t* rgb_triplets, int first, int count);

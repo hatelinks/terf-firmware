@@ -1,3 +1,37 @@
+# One FAP per Wolf4SDL data set. The engine selects its graphics and sound
+# tables at compile time, so each data set needs its own build of the same
+# sources (defines: lib/wolf4sdl/version.h). All sets share
+# /ext/apps_data/wolf3d/; their file extensions differ.
+#
+# Build one variant with: FAP_APPID=<appid> ./buildFap.sh applications/main/wolf3d
+
+WOLF_CFLAGS = [
+    "-w",
+    "-Wno-error",
+    "-Wno-error=implicit-function-declaration",
+    "-Wno-error=incompatible-pointer-types",
+    "-Wno-error=int-conversion",
+    "-Wno-error=pointer-sign",
+    "-Wno-error=return-type",
+    "-Wno-error=unused-variable",
+    "-Wno-error=unused-function",
+    "-Wno-error=unused-but-set-variable",
+    "-Wno-error=unused-but-set-parameter",
+    "-Wno-error=unused-const-variable",
+    "-Wno-error=unused-parameter",
+    "-Wno-error=char-subscripts",
+    "-Wno-error=trigraphs",
+    "-Wno-error=format",
+    "-Wno-error=discarded-qualifiers",
+    "-Wno-error=shift-negative-value",
+    "-Wno-error=array-bounds",
+    "-Wno-error=sequence-point",
+    "-Wno-error=write-strings",
+    "-Wno-error=narrowing",
+    "-Wno-error=class-memaccess",
+]
+
+# Shareware 1.4 (free, ships on the SD card).
 App(
     appid="wolf3d",
     name="Wolf3D",
@@ -10,12 +44,12 @@ App(
     fap_icon="wolf3d_10px.png",
     fap_category="Games",
     cdefines=[
-        # Shareware Wolfenstein 3D 1.4 (CARMACIZED + UPLOAD).
-        # VERSIONALREADYCHOSEN umgeht version.h-Hardcodes (GOODTIMES).
         "VERSIONALREADYCHOSEN",
+        "WOLF3D_FLIPPER_PORT",
         "CARMACIZED",
         "UPLOAD",
-        "WOLF3D_FLIPPER_PORT",
+        'WOLF3D_EXT="WL1"',
+        'WOLF3D_TITLE="Wolf3D"',
     ],
     fap_private_libs=[
         Lib(
@@ -24,35 +58,129 @@ App(
             fap_include_paths=["."],
             cdefines=[
                 "VERSIONALREADYCHOSEN",
+                "WOLF3D_FLIPPER_PORT",
                 "CARMACIZED",
                 "UPLOAD",
+                'WOLF3D_EXT="WL1"',
+                'WOLF3D_TITLE="Wolf3D"',
+            ],
+            cflags=WOLF_CFLAGS,
+        ),
+    ],
+)
+
+# Full 1.4 (GT/id/Activision, as sold today): your own copy.
+App(
+    appid="wolf3d_full",
+    name="Wolf3D Full",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="wolf3d_app",
+    requires=["gui", "input"],
+    stack_size=24 * 1024,
+    order=92,
+    icon="A_Plugins_14",
+    fap_icon="wolf3d_10px.png",
+    fap_category="Games",
+    cdefines=[
+        "VERSIONALREADYCHOSEN",
+        "WOLF3D_FLIPPER_PORT",
+        "CARMACIZED",
+        "GOODTIMES",
+        'WOLF3D_EXT="WL6"',
+        'WOLF3D_TITLE="Wolf3D Full"',
+    ],
+    fap_private_libs=[
+        Lib(
+            name="wolf4sdl",
+            sources=["*.cpp", "*.c"],
+            fap_include_paths=["."],
+            cdefines=[
+                "VERSIONALREADYCHOSEN",
                 "WOLF3D_FLIPPER_PORT",
+                "CARMACIZED",
+                "GOODTIMES",
+                'WOLF3D_EXT="WL6"',
+                'WOLF3D_TITLE="Wolf3D Full"',
             ],
-            cflags=[
-                "-w",
-                "-Wno-error",
-                "-Wno-error=implicit-function-declaration",
-                "-Wno-error=incompatible-pointer-types",
-                "-Wno-error=int-conversion",
-                "-Wno-error=pointer-sign",
-                "-Wno-error=return-type",
-                "-Wno-error=unused-variable",
-                "-Wno-error=unused-function",
-                "-Wno-error=unused-but-set-variable",
-                "-Wno-error=unused-but-set-parameter",
-                "-Wno-error=unused-const-variable",
-                "-Wno-error=unused-parameter",
-                "-Wno-error=char-subscripts",
-                "-Wno-error=trigraphs",
-                "-Wno-error=format",
-                "-Wno-error=discarded-qualifiers",
-                "-Wno-error=shift-negative-value",
-                "-Wno-error=array-bounds",
-                "-Wno-error=sequence-point",
-                "-Wno-error=write-strings",
-                "-Wno-error=narrowing",
-                "-Wno-error=class-memaccess",
+            cflags=WOLF_CFLAGS,
+        ),
+    ],
+)
+
+# Spear of Destiny full: your own copy.
+App(
+    appid="spear",
+    name="Spear of Destiny",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="wolf3d_app",
+    requires=["gui", "input"],
+    stack_size=24 * 1024,
+    order=93,
+    icon="A_Plugins_14",
+    fap_icon="wolf3d_10px.png",
+    fap_category="Games",
+    cdefines=[
+        "VERSIONALREADYCHOSEN",
+        "WOLF3D_FLIPPER_PORT",
+        "CARMACIZED",
+        "SPEAR",
+        'WOLF3D_EXT="SOD"',
+        'WOLF3D_TITLE="Spear of Destiny"',
+    ],
+    fap_private_libs=[
+        Lib(
+            name="wolf4sdl",
+            sources=["*.cpp", "*.c"],
+            fap_include_paths=["."],
+            cdefines=[
+                "VERSIONALREADYCHOSEN",
+                "WOLF3D_FLIPPER_PORT",
+                "CARMACIZED",
+                "SPEAR",
+                'WOLF3D_EXT="SOD"',
+                'WOLF3D_TITLE="Spear of Destiny"',
             ],
+            cflags=WOLF_CFLAGS,
+        ),
+    ],
+)
+
+# Spear of Destiny demo.
+App(
+    appid="spear_demo",
+    name="Spear Demo",
+    apptype=FlipperAppType.MENUEXTERNAL,
+    entry_point="wolf3d_app",
+    requires=["gui", "input"],
+    stack_size=24 * 1024,
+    order=94,
+    icon="A_Plugins_14",
+    fap_icon="wolf3d_10px.png",
+    fap_category="Games",
+    cdefines=[
+        "VERSIONALREADYCHOSEN",
+        "WOLF3D_FLIPPER_PORT",
+        "CARMACIZED",
+        "SPEAR",
+        "SPEARDEMO",
+        'WOLF3D_EXT="SDM"',
+        'WOLF3D_TITLE="Spear Demo"',
+    ],
+    fap_private_libs=[
+        Lib(
+            name="wolf4sdl",
+            sources=["*.cpp", "*.c"],
+            fap_include_paths=["."],
+            cdefines=[
+                "VERSIONALREADYCHOSEN",
+                "WOLF3D_FLIPPER_PORT",
+                "CARMACIZED",
+                "SPEAR",
+                "SPEARDEMO",
+                'WOLF3D_EXT="SDM"',
+                'WOLF3D_TITLE="Spear Demo"',
+            ],
+            cflags=WOLF_CFLAGS,
         ),
     ],
 )

@@ -1,8 +1,8 @@
-/* wolf3d_glue.cpp — Display-Takeover, Stripe-Buffer-Pipeline, Splash,
- * longjmp-basiertes Quit-Handling.
+/* wolf3d_glue.cpp — display takeover, stripe buffer pipeline, splash,
+ * longjmp-based Quit handling.
  *
- * Eng angelehnt an applications/main/doom/doomgeneric_flipper.c, übersetzt
- * für Wolf3Ds 8-bit-indexed-Pipeline (Doom hatte schon RGBA8888).
+ * Closely follows applications/main/doom/doomgeneric_flipper.c, adapted
+ * to Wolf3D's 8-bit indexed pipeline (Doom already had RGBA8888).
  */
 
 #include "wolf3d_glue.h"
@@ -30,7 +30,7 @@ esp_lcd_panel_handle_t  s_panel = nullptr;
 uint16_t                s_panel_w = 0;
 uint16_t                s_panel_h = 0;
 
-/* DMA-fähiger Stripe-Buffer (RGB565, 16 Zeilen ≈ 10 KB). */
+/* DMA-capable stripe buffer (RGB565, 16 rows ~ 10 KB). */
 constexpr int STRIPE_H = 16;
 /* Two stripes used in turn: esp_lcd sends a stripe by DMA after
  * draw_bitmap returns, so the stripe just handed over must not be refilled
@@ -44,10 +44,10 @@ uint16_t* next_stripe() {
     return stripe;
 }
 
-/* Aktive 8-bit-Palette (256 Einträge × 3 Bytes = 768 B). */
+/* Active 8-bit palette (256 entries x 3 bytes = 768 B). */
 uint8_t s_palette_rgb[256 * 3];
 
-/* longjmp-Buffer, in den Wolf4SDLs Quit() springt. */
+/* longjmp buffer that Wolf4SDL's Quit() jumps to. */
 jmp_buf s_quit_jmp;
 bool    s_quit_jmp_set = false;
 
@@ -106,7 +106,7 @@ void wolf3d_glue_teardown(void) {
 }
 
 void wolf3d_glue_show_splash(void) {
-    /* TODO: PNG → RGB565-C-Array wie doom_splash.c. Vorerst: schwarz. */
+    /* TODO: PNG -> RGB565 C array like doom_splash.c. Black for now. */
     if(!s_panel || !s_rgb_stripe[0]) return;
     const size_t bytes = static_cast<size_t>(s_panel_w) * STRIPE_H * sizeof(uint16_t);
     memset(s_rgb_stripe[0], 0, bytes);
@@ -128,8 +128,8 @@ void wolf3d_glue_do_quit(void) {
     if(s_quit_jmp_set) {
         longjmp(s_quit_jmp, 1);
     }
-    /* Wenn Quit() vor set_quit_jmp gerufen wird (sollte nicht passieren),
-     * geben wir wenigstens kontrolliert auf. */
+    /* If Quit() is called before set_quit_jmp (should not happen),
+     * at least give up in a controlled way. */
     FURI_LOG_E(TAG, "Quit() before jmp set — restarting");
     esp_restart();
     while(1) {}

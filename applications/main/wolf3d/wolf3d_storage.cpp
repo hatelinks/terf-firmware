@@ -1,16 +1,15 @@
-/* wolf3d_storage.cpp — POSIX-IO Wrapper für Wolf4SDL.
+/* wolf3d_storage.cpp — POSIX IO wrapper for Wolf4SDL.
  *
- * Wolf4SDL nutzt `open/read/write/lseek/close` mit O_RDONLY/O_BINARY und
- * `stat()` direkt. Auf dem ESP32 hängt die SD-Karte an Furi-Storage,
- * Newlibs VFS-Layer kennt die /ext-Pfade nicht. Daher: alle low-level IO-Aufrufe
- * werden via Macros in SDL.h auf wolf_open / wolf_read / … umgelenkt,
- * implementiert hier mit Furi-Storage-Records.
+ * Wolf4SDL calls `open/read/write/lseek/close` with O_RDONLY/O_BINARY and
+ * `stat()` directly. On ESP32 the SD card sits behind Furi storage;
+ * newlib's VFS layer does not know the /ext paths. So all low-level IO calls
+ * are redirected via macros in SDL.h to wolf_open / wolf_read / ...,
+ * implemented here with Furi storage records.
  *
- * Wolf4SDL übergibt typischerweise relative Pfade ("vswap.wl1"). Wir
- * prepend automatisch /ext/apps_data/wolf3d/ wenn der Pfad nicht absolut
- * ist.
+ * Wolf4SDL usually passes relative paths ("vswap.wl1"). We prepend
+ * /ext/apps_data/wolf3d/ automatically when the path is not absolute.
  *
- * Save-Game-IO (FILE*-basiert) ist Stage-2; aktuell als Stub.
+ * Save-game IO (FILE*-based) is stage 2; currently a stub.
  */
 
 #include <string.h>
@@ -122,8 +121,8 @@ extern "C" int32_t wolf_write(int fd, const void* buf, size_t n) {
     return (int32_t)storage_file_write(f, buf, n);
 }
 
-/* lseek: whence 0=SET, 1=CUR, 2=END. Furi unterstützt SET und CUR; END muss
- * via Größe simuliert werden. */
+/* lseek: whence 0=SET, 1=CUR, 2=END. Furi supports SET and CUR; END is
+ * emulated via the file size. */
 extern "C" int32_t wolf_lseek(int fd, int32_t offset, int whence) {
     File* f = lookup(fd);
     if(!f) return -1;
@@ -149,8 +148,8 @@ extern "C" int wolf_stat(const char* path, void* /*statbuf*/) {
     FileInfo info;
     FS_Error err = storage_common_stat(s, p, &info);
     if(err != FSE_OK) return -1;
-    /* statbuf ist (struct stat*); wir füllen es nicht, weil Wolf4SDL nur
-     * den Rückgabewert prüft (`if(!stat(...))` = "Datei existiert"). */
+    /* statbuf is (struct stat*); we do not fill it because Wolf4SDL only
+     * checks the return value (`if(!stat(...))` = "file exists"). */
     return 0;
 }
 
@@ -213,7 +212,7 @@ extern "C" size_t wolf_fread(void* buf, size_t sz, size_t n, WolfFile* wf) {
     if(!total) return 0;
     uint16_t got = storage_file_read(wf->f, buf, total);
     if(got < total) wf->eof = true;
-    return got / sz;  /* Anzahl der vollständigen Items */
+    return got / sz;  /* Number of complete items */
 }
 
 extern "C" size_t wolf_fwrite(const void* buf, size_t sz, size_t n, WolfFile* wf) {

@@ -1,17 +1,17 @@
-/* wolf3d_input.cpp — Bridge zwischen Furi-Input-PubSub und SDL_Event-Queue.
+/* wolf3d_input.cpp — bridge between Furi input pubsub and the SDL_Event queue.
  *
- * T-Embed hat: Side-Button (InputKeyBack), Encoder-Button (InputKeyOk),
- * Encoder-Drehung (InputKeyUp/Down/Left/Right via Short-Press-Pulses).
- * Wolf3D-Mapping (vorläufig — Stage 2 verfeinert):
+ * T-Embed has: side button (InputKeyBack), encoder button (InputKeyOk),
+ * encoder rotation (InputKeyUp/Down/Left/Right via short-press pulses).
+ * Wolf3D mapping (preliminary, refined in stage 2):
  *
- *   Side short        → SPACE (open doors / activate)
- *   Side long         → ESCAPE (Menü)
- *   Encoder click     → CTRL (FIRE)
- *   Encoder long      → SHIFT (RUN, später UP-hold)
- *   Encoder ↺ / ↻     → LEFT / RIGHT (~130 ms hold)
+ *   Side short        -> SPACE (open doors / activate)
+ *   Side long         -> ESCAPE (menu)
+ *   Encoder click     -> CTRL (FIRE)
+ *   Encoder long      -> SHIFT (RUN, later UP hold)
+ *   Encoder CCW / CW  -> LEFT / RIGHT (~130 ms hold)
  *
- * Scancodes: Wolf4SDL nutzt seine eigenen `sc_*` defines (id_in.h),
- * angelehnt an PC-AT-Set-1. Wir mappen direkt darauf.
+ * Scancodes: Wolf4SDL uses its own `sc_*` defines (id_in.h), modelled on
+ * PC-AT set 1. We map onto them directly.
  */
 
 #include "SDL.h"
@@ -24,8 +24,8 @@
 
 extern "C" int wolf3d_is_ingame(void);
 
-/* Wolf4SDLs id_in.h mappt sc_*-Konstanten auf SDLK_*-Werte (SDL2-Keycodes,
- * nicht PC-AT-Scancodes). Wir nutzen die SDLK_*-Defines aus unserer Shim. */
+/* Wolf4SDL's id_in.h maps sc_* constants to SDLK_* values (SDL2 keycodes,
+ * not PC-AT scancodes). We use the SDLK_* defines from our shim. */
 namespace sc {
     constexpr int Escape    = SDLK_ESCAPE;
     constexpr int Return    = SDLK_RETURN;
@@ -75,10 +75,10 @@ void push_key_event(uint32_t type, int scancode) {
     furi_mutex_release(s_q_mutex);
 }
 
-/* Release timer callbacks — wir wissen nicht welche Taste tatsächlich
- * unterwegs ist, weil eine Taste den Timer für die Drehrichtung benutzt
- * (s_release_left = ↺, s_release_right = ↻). Lösung: alle 4 Pfeil-Tasten
- * loslassen — SDL-Events sind idempotent, doppeltes KEYUP ist OK. */
+/* Release timer callbacks: we do not know which key is actually in
+ * flight, because one key shares the timer per rotation direction
+ * (s_release_left = CCW, s_release_right = CW). Solution: release all 4
+ * arrow keys; SDL events are idempotent, a double KEYUP is fine. */
 void release_left_cb(void*)  {
     push_key_event(SDL_KEYUP, sc::UpArrow);
     push_key_event(SDL_KEYUP, sc::LeftArrow);
@@ -95,7 +95,7 @@ void input_callback(const void* value, void* /*ctx*/) {
 
     if(e->key == InputKeyBack) {
         if(e->type == InputTypeShort) {
-            /* Im Menu: Side-Short = ESC (zurück). Im Spiel: SPACE (USE/Door). */
+            /* In menu: side short = ESC (back). In game: SPACE (USE/door). */
             if(wolf3d_is_ingame()) {
                 push_key_event(SDL_KEYDOWN, sc::Space);
                 furi_timer_start(s_release_use, pdMS_TO_TICKS(120));
@@ -115,9 +115,9 @@ void input_callback(const void* value, void* /*ctx*/) {
             push_key_event(SDL_KEYDOWN, sc::Control);
             furi_timer_start(s_release_fire, pdMS_TO_TICKS(120));
         } else if(e->type == InputTypeLong) {
-            /* Long press: walk forward (UP held). KEIN LSHIFT (Run) — der
-             * Walk-Speed wurde via wl_def.h::BASEMOVE auf ~75% von Run
-             * angepasst, damit's auf dem T-Embed nicht zu schnell läuft. */
+            /* Long press: walk forward (UP held). NO LSHIFT (run): walk
+             * speed was tuned via wl_def.h::BASEMOVE to ~75% of run so it
+             * does not move too fast on the T-Embed. */
             push_key_event(SDL_KEYDOWN, sc::UpArrow);
         } else if(e->type == InputTypeRelease) {
             push_key_event(SDL_KEYUP, sc::UpArrow);
@@ -125,12 +125,12 @@ void input_callback(const void* value, void* /*ctx*/) {
         return;
     }
 
-    /* Encoder-Drehung:
-     *   T-Embed liefert Up/Down (Drehen ohne Knopf) und Left/Right (mit
-     *   Knopf gehalten). Routing kontextabhängig:
-     *     im Spiel:  egal welche Eingabe → SDLK_LEFT/RIGHT (Player turn)
-     *     im Menu:   egal welche Eingabe → SDLK_UP/DOWN (Navigation)
-     *   ↺ (Up/Left) = "negativ", ↻ (Down/Right) = "positiv". */
+    /* Encoder rotation:
+     *   T-Embed reports Up/Down (rotate without button) and Left/Right (with
+     *   button held). Routing depends on context:
+     *     in game:  any input -> SDLK_LEFT/RIGHT (player turn)
+     *     in menu:  any input -> SDLK_UP/DOWN (navigation)
+     *   CCW (Up/Left) = "negative", CW (Down/Right) = "positive". */
     if(e->type == InputTypeShort &&
        (e->key == InputKeyUp || e->key == InputKeyDown ||
         e->key == InputKeyLeft || e->key == InputKeyRight)) {

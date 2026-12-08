@@ -1,13 +1,13 @@
-/* sdl_glue.cpp — Implementation der SDL-Mini-Shim für Wolf3D auf ESP32.
+/* sdl_glue.cpp — implementation of the SDL mini shim for Wolf3D on ESP32.
  *
- * Software-only Backend:
- *   - Surfaces: 8-bit indexed (Wolf3Ds Native), oder höher als opake Buffer.
- *   - BlitSurface / FillRect: Software-Loops auf 8-bit-Bytes.
- *   - Palette / Color: speichern, MapRGB liefert nearest-match-Index.
- *   - RenderPresent: greift auf das globale `screenBuffer` zu (Wolf4SDL-Symbol)
- *     und blittet 8-bit + Palette → RGB565 → Panel via wolf3d_glue.
- *   - Audio / Joystick / Mouse: Stubs.
- *   - Events: aus PubSub gespeiste Queue (siehe wolf3d_input.cpp).
+ * Software-only backend:
+ *   - Surfaces: 8-bit indexed (Wolf3D native), or wider as opaque buffers.
+ *   - BlitSurface / FillRect: software loops over 8-bit bytes.
+ *   - Palette / Color: stored; MapRGB returns the nearest-match index.
+ *   - RenderPresent: reads the global `screenBuffer` (Wolf4SDL symbol)
+ *     and blits 8-bit + palette -> RGB565 -> panel via wolf3d_glue.
+ *   - Audio / Joystick / Mouse: stubs.
+ *   - Events: queue fed from pubsub (see wolf3d_input.cpp).
  */
 
 #include "SDL.h"
@@ -21,15 +21,15 @@
 
 #define TAG "Wolf3D-SDL"
 
-/* Wolf4SDL globals — verlinkt erst im Lib-Build. Wir greifen lazy zu, deshalb
- * weak-imports: wenn das Symbol fehlt (frühe Init), null. */
+/* Wolf4SDL globals are only linked in the lib build. We access them lazily,
+ * hence weak imports: null if the symbol is missing (early init). */
 extern "C" SDL_Surface*   screenBuffer __attribute__((weak));
 extern "C" unsigned       bufferPitch  __attribute__((weak));
 
-/* Palette-Mirror für Debug-Logs (wolf3d_glue.cpp hat den Master-Buffer). */
+/* Palette mirror for debug logs (wolf3d_glue.cpp holds the master buffer). */
 static uint8_t s_palette_dbg[256 * 3] = {0};
 
-/* Aus wolf3d_input.cpp */
+/* From wolf3d_input.cpp */
 extern "C" int  wolf3d_event_pop(SDL_Event* event);
 
 /* ---- Init / Teardown ---- */
@@ -85,9 +85,9 @@ extern "C" int SDL_UnlockMutex(SDL_mutex* m) {
     return furi_mutex_release(m->m) == FuriStatusOk ? 0 : -1;
 }
 
-/* ---- Window / Renderer / Texture (Stubs) ----
- * Forward-deklariert in SDL.h — wir geben Magic-Pointer zurück, die nie
- * dereferenziert werden. */
+/* ---- Window / Renderer / Texture (stubs) ----
+ * Forward-declared in SDL.h; we return magic pointers that are never
+ * dereferenced. */
 
 static char s_magic_window[1];
 static char s_magic_renderer[1];
@@ -109,7 +109,7 @@ extern "C" uint32_t SDL_GetWindowID(SDL_Window*) { return 1; }
 extern "C" void SDL_GetWindowSize(SDL_Window*, int* w, int* h) { if(w) *w = 320; if(h) *h = 200; }
 extern "C" int SDL_GetWindowWMInfo(SDL_Window*, SDL_SysWMinfo*) { return SDL_FALSE; }
 extern "C" uint32_t SDL_GetWindowPixelFormat(SDL_Window*) {
-    /* SDL_PIXELFORMAT_RGB888 — brauchen wir nur als plausibler Wert für
+    /* SDL_PIXELFORMAT_RGB888 — only needed as a plausible value for
      * SDL_PixelFormatEnumToMasks. */
     return 0x16161804u;
 }
@@ -118,7 +118,7 @@ extern "C" int SDL_SetHint(const char*, const char*) { return SDL_TRUE; }
 extern "C" int SDL_RenderClear(SDL_Renderer*) { return 0; }
 extern "C" int SDL_RenderCopy(SDL_Renderer*, SDL_Texture*, const SDL_Rect*, const SDL_Rect*) { return 0; }
 extern "C" int SDL_UpdateTexture(SDL_Texture*, const SDL_Rect*, const void*, int) {
-    /* No-op: wir nehmen direkt den 8-bit-Buffer in RenderPresent. */
+    /* No-op: RenderPresent reads the 8-bit buffer directly. */
     return 0;
 }
 
@@ -131,7 +131,7 @@ extern "C" void SDL_RenderPresent(SDL_Renderer*) {
     }
     if(s_present_count <= 3 || s_present_count % 60 == 0) {
         const uint8_t* p = (const uint8_t*)screenBuffer->pixels;
-        /* Hex-dump erste 32 Pixel + Anzahl non-zero */
+        /* Hex dump of the first 32 pixels + non-zero count */
         size_t total = (size_t)screenBuffer->w * screenBuffer->h;
         size_t nz = 0;
         for(size_t i = 0; i < total; i++) if(p[i]) { nz++; if(nz > 100) break; }
@@ -199,8 +199,8 @@ extern "C" SDL_Surface* SDL_CreateRGBSurface(uint32_t, int w, int h, int depth,
     s->w = w; s->h = h;
     int bpp = (depth + 7) / 8;
     s->pitch = w * bpp;
-    /* 8-bit indexed Buffers können großzügig sein (320×200 = 64KB), in PSRAM.
-     * RGB-Buffers nehmen wir auch PSRAM. */
+    /* 8-bit indexed buffers can be large (320x200 = 64 KB), so PSRAM.
+     * RGB buffers go to PSRAM too. */
     size_t bytes = static_cast<size_t>(s->pitch) * h;
     s->pixels = heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM);
     if(!s->pixels) {
@@ -229,9 +229,9 @@ extern "C" void SDL_FreeSurface(SDL_Surface* s) {
 extern "C" int SDL_LockSurface(SDL_Surface*) { return 0; }
 extern "C" void SDL_UnlockSurface(SDL_Surface*) {}
 
-/* Software 8-bit blit. ColorKey wird (noch) nicht unterstützt — Wolf3D
- * benutzt das hauptsächlich für Sprites, was in der vergangenen Pipeline
- * vor dem Blit auf screenBuffer aufgelöst wird. */
+/* Software 8-bit blit. ColorKey is not supported (yet); Wolf3D uses it
+ * mainly for sprites, which the earlier pipeline resolves before the blit
+ * to screenBuffer. */
 extern "C" int SDL_BlitSurface(SDL_Surface* src, const SDL_Rect* srcrect,
                                SDL_Surface* dst, SDL_Rect* dstrect) {
     if(!src || !dst || !src->pixels || !dst->pixels) return -1;
@@ -242,7 +242,7 @@ extern "C" int SDL_BlitSurface(SDL_Surface* src, const SDL_Rect* srcrect,
     int dx = dstrect ? dstrect->x : 0;
     int dy = dstrect ? dstrect->y : 0;
 
-    /* Clip auf dst */
+    /* Clip to dst */
     if(dx < 0) { sx -= dx; sw += dx; dx = 0; }
     if(dy < 0) { sy -= dy; sh += dy; dy = 0; }
     if(dx + sw > dst->w) sw = dst->w - dx;
@@ -289,14 +289,14 @@ extern "C" int SDL_FillRect(SDL_Surface* dst, const SDL_Rect* rect, uint32_t col
 }
 
 extern "C" int SDL_SaveBMP(SDL_Surface*, const char*) {
-    return -1; /* Screenshots brauchen wir nicht. */
+    return -1; /* Screenshots are not needed. */
 }
 
 /* ---- Palette ---- */
 
 extern "C" SDL_Palette* SDL_AllocPalette(int ncolors) {
-    /* Bewusst PSRAM — Wolf4SDL alloziert während des Spielverlaufs viele
-     * Paletten (Fade-In/Out etc.), das würde sonst DRAM ausschlachten. */
+    /* PSRAM on purpose: Wolf4SDL allocates many palettes during play
+     * (fade in/out etc.), which would otherwise drain DRAM. */
     SDL_Palette* p = (SDL_Palette*)heap_caps_calloc(1, sizeof(SDL_Palette), MALLOC_CAP_SPIRAM);
     if(!p) return nullptr;
     p->ncolors = ncolors > 256 ? 256 : ncolors;
@@ -318,13 +318,13 @@ extern "C" int SDL_SetPaletteColors(SDL_Palette* p, const SDL_Color* colors,
     for(int i = 0; i < n; i++) p->colors[firstcolor + i] = colors[i];
     p->version++;
 
-    /* Wenn das die "aktive" Palette ist (an screenBuffer gehängt),
-     * liefern wir sie gleich an unsere Pipeline.
-     * Plus: wir spiegeln die ersten 16 Einträge auch wenn nicht direkt
-     * an screenBuffer gehängt — Wolf4SDL setzt Paletten oft auf die
-     * "screen"-Surface (RGBA) oder einen separaten SDL_Palette und
-     * macht den Apply-Step erst beim BlitSurface 8→32. Wir wollen die
-     * Palette-Werte trotzdem für unsere Direkt-Pipeline. */
+    /* If this is the "active" palette (attached to screenBuffer),
+     * hand it to our pipeline right away.
+     * Also mirror the first 16 entries even when not attached to
+     * screenBuffer: Wolf4SDL often sets palettes on the "screen"
+     * surface (RGBA) or a separate SDL_Palette and applies them only
+     * in the 8->32 BlitSurface. We still want the palette values for
+     * our direct pipeline. */
     uint8_t rgb[256 * 3];
     for(int i = 0; i < n; i++) {
         rgb[i * 3 + 0] = colors[i].r;
@@ -385,7 +385,7 @@ extern "C" int SDL_ConvertAudio(SDL_AudioCVT* cvt) {
     return 0;
 }
 
-/* ---- Joystick (kein HW-Joystick) ---- */
+/* ---- Joystick (no hardware joystick) ---- */
 
 extern "C" int SDL_NumJoysticks(void) { return 0; }
 extern "C" SDL_Joystick* SDL_JoystickOpen(int) { return nullptr; }

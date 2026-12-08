@@ -1,12 +1,12 @@
-/* id_sd.cpp — Sound-Driver-Layer für Wolf3D auf ESP32 / T-Embed.
+/* id_sd.cpp — sound driver layer for Wolf3D on ESP32 / T-Embed.
  *
- * Originaler Wolf4SDL-Code (mit OPL3-Music + SDL_mixer Digi) liegt als
- * id_sd.cpp.full daneben. Hier eine schlanke Implementation, die nur
- * Digital-SFX (Sound Blaster Modus) macht — Music + PC-Speaker bleiben
- * stub. Output via wolf3d_i2s.cpp (I2S → MAX98357A).
+ * The original Wolf4SDL code (OPL3 music + SDL_mixer digi) sits next to it
+ * as id_sd.cpp.full. This is a lean implementation that only does
+ * digital SFX (Sound Blaster mode); music and PC speaker stay
+ * stubs. Output via wolf3d_i2s.cpp (I2S -> MAX98357A).
  *
- * PCM-Format in Wolf3D-VSWAP: unsigned 8-bit, mono, 7000 Hz.
- * Mixer: 8 Channels, Q16.16 phase stepping (resampling 7000→22050 Hz).
+ * PCM format in Wolf3D VSWAP: unsigned 8-bit, mono, 7000 Hz.
+ * Mixer: 8 channels, Q16.16 phase stepping (resampling 7000->22050 Hz).
  */
 
 #include "wl_def.h"
@@ -31,13 +31,13 @@ SDMode         SoundMode = sdm_Off;
 SDSMode        DigiMode  = sds_Off;
 SMMode         MusicMode = smm_Off;
 int            DigiMap[LASTSOUND];
-/* DigiChannel ist indexed via digi-list-index (= DigiMap[soundname]), nicht
- * via Channel-Slot. InitDigiMap (wl_main.cpp:1040) schreibt bis ~70 weit —
- * mit Größe NUM_SFX_CHANNELS (8) hatten wir Out-of-bounds-Schreiben in
- * Memory hinter dem Array → korrumpierte SfxChannels → falsche Sounds. */
+/* DigiChannel is indexed by digi list index (= DigiMap[soundname]), not
+ * by channel slot. InitDigiMap (wl_main.cpp:1040) writes up to ~70 entries;
+ * with size NUM_SFX_CHANNELS (8) we wrote out of bounds into memory
+ * behind the array -> corrupted SfxChannels -> wrong sounds. */
 int            DigiChannel[LASTSOUND];
 
-/* DigiList wird beim ersten SD_PrepareSound aus VSWAPs SoundInfoPage gelesen. */
+/* DigiList is read from the VSWAP SoundInfoPage on the first SD_PrepareSound. */
 struct DigiInfo { int startpage; int length; };
 static DigiInfo* s_digi_list = nullptr;
 static int       s_num_digi  = 0;
@@ -58,9 +58,9 @@ static FuriMutex* s_sfx_mutex = nullptr;
 
 extern "C++" {
 
-/* SetupDigi: einmalig nach PM_Startup. SoundInfoPage am Ende der VSWAP
- * liefert pro Sound (startpage, length-low16). Page-Sizes summieren wir
- * für length (16-bit upper bits). */
+/* SetupDigi: once after PM_Startup. The SoundInfoPage at the end of VSWAP
+ * gives (startpage, length-low16) per sound. We sum the page sizes
+ * to get the length (upper 16 bits). */
 static void SetupDigiList() {
     if(s_digi_list) return;
     word* soundInfoPage = (word*)(void*)PM_GetPage(ChunksInFile - 1);
@@ -118,8 +118,8 @@ void SD_Startup(void) {
 
 void SD_Shutdown(void) {
     s_sfx_enabled = false;
-    /* I2S bleibt aktiv bis esp_restart() — wolf3d_i2s_deinit() könnte hier
-     * gerufen werden, aber wir reboot eh beim Verlassen. */
+    /* I2S stays active until esp_restart(); wolf3d_i2s_deinit() could be
+     * called here, but we reboot on exit anyway. */
 }
 
 void SD_StopSound(void) {
@@ -135,9 +135,9 @@ void SD_StopSound(void) {
 void SD_WaitSoundDone(void) {}
 
 int SD_GetChannelForDigi(int which) {
-    /* Wolf3D ordnet manchen Sound-Indizes feste Channels zu (player weapon
-     * = channel 0, boss weapon = channel 1) — in DigiChannel[] gesetzt von
-     * InitDigiMap. -1 = freier Slot suchen. */
+    /* Wolf3D assigns fixed channels to some sound indices (player weapon
+     * = channel 0, boss weapon = channel 1), set in DigiChannel[] by
+     * InitDigiMap. -1 = find a free slot. */
     if(which >= 0 && which < LASTSOUND && DigiChannel[which] != -1) {
         int ch = DigiChannel[which];
         if(ch >= 0 && ch < NUM_SFX_CHANNELS) return ch;
@@ -153,7 +153,7 @@ void SD_SetPosition(int /*ch*/, int /*l*/, int /*r*/) {}
 void SD_PrepareSound(int which) {
     if(!s_digi_list) SetupDigiList();
     if(which < 0 || which >= s_num_digi) return;
-    /* Lazy: Daten werden erst beim Play gelesen — PMPages lebt eh in PSRAM. */
+    /* Lazy: data is read only on play; PMPages lives in PSRAM anyway. */
 }
 
 int SD_PlayDigitized(word which, int /*leftpos*/, int /*rightpos*/) {
@@ -217,14 +217,14 @@ void SD_SetDigiDevice(SDSMode mode) {
 
 } /* extern "C++" */
 
-/* ---- I2S-Hook (gerufen vom writer-thread) ---- */
+/* ---- I2S hook (called from the writer thread) ---- */
 
 extern "C" int32_t wolf3d_sfx_next_sample(void) {
     if(!s_sfx_enabled) return 0;
     int32_t mix = 0;
-    /* Mutex-frei für maximalen Durchsatz; der writer hat höchste Prio,
-     * Wolf-Game-Thread kann höchstens den `handle` zwischenzeitlich auf 0
-     * setzen — ist atomic-int auf xtensa und unkritisch. */
+    /* Mutex-free for maximum throughput; the writer has top priority,
+     * the Wolf game thread can at most set `handle` to 0 in between,
+     * which is an atomic int on Xtensa and harmless. */
     for(int i = 0; i < NUM_SFX_CHANNELS; i++) {
         SfxChannel* c = &s_chan[i];
         if(c->handle == 0 || !c->data) continue;

@@ -1,5 +1,5 @@
-/* SDL_mixer.h shim — Wolf4SDLs SDL_mixer-Calls werden durch unsere
- * eigene Audio-Pipeline ersetzt (Stage 3). Hier Stubs. */
+/* SDL_mixer.h shim — Wolf4SDL's SDL_mixer calls are replaced by our
+ * own audio pipeline (stage 3). Stubs here. */
 #ifndef WOLF3D_SDL_MIXER_SHIM_H
 #define WOLF3D_SDL_MIXER_SHIM_H
 

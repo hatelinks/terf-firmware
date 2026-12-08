@@ -1869,11 +1869,11 @@ void CheckParameters(int argc, char *argv[])
 extern "C" void furi_log_print_format(int, const char*, const char*, ...);
 extern char configdir[256];
 
-/* Helfer für wolf3d_input.cpp: 1 = aktiv im Spiel (Encoder = Player-Turn),
- * 0 = im Menü oder Title/Demo (Encoder = Menu-Navigation).
- * Wolf4SDLs `ingame`-Flag (id_us.h) ist true zwischen NewGame und Game-Exit;
- * `g_wolf3d_in_menu` wird vom US_ControlPanel-Wrapper hochgezogen, sodass
- * auch das in-game-pause-menu als "Menu" erkannt wird. */
+/* Helper for wolf3d_input.cpp: 1 = active in game (encoder = player turn),
+ * 0 = in menu or title/demo (encoder = menu navigation).
+ * Wolf4SDL's `ingame` flag (id_us.h) is true between NewGame and game exit;
+ * `g_wolf3d_in_menu` is raised by the US_ControlPanel wrapper so that
+ * the in-game pause menu is also treated as "menu". */
 extern "C" volatile int g_wolf3d_in_menu = 0;
 extern "C" int wolf3d_is_ingame(void) {
     return (ingame && !g_wolf3d_in_menu) ? 1 : 0;
@@ -1882,8 +1882,8 @@ extern "C" int wolf3d_is_ingame(void) {
 int main (int argc, char *argv[])
 {
     furi_log_print_format(2, "Wolf3D", ">>> wolf_main entry");
-    /* Präset configdir, sonst sucht Wolf4SDL via getenv("HOME") und
-     * Quit()-ed — was bei uninitialisierten BSS-Pointern crasht. */
+    /* Preset configdir; otherwise Wolf4SDL looks up getenv("HOME") and
+     * calls Quit(), which crashes on uninitialised BSS pointers. */
     strncpy(configdir, "/ext/apps_data/wolf3d/.wolf4sdl", sizeof(configdir) - 1);
     CheckParameters(argc, argv);
     furi_log_print_format(2, "Wolf3D", ">>> CheckParameters OK");

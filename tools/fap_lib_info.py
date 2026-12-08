@@ -72,8 +72,12 @@ def main():
         exec(compile(f.read(), fam_path, "exec"), g)
 
     # The main app is the one that carries fap_private_libs (plugins don't).
+    # FAP_APPID selects one of several App() blocks that share the sources.
+    want = os.environ.get("FAP_APPID")
     main_app = None
     for a in apps:
+        if want and a.get("appid") != want:
+            continue
         if a.get("fap_private_libs"):
             main_app = a
             break

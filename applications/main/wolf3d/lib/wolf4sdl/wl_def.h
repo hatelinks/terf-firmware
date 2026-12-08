@@ -10,7 +10,7 @@
 #include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include "wolf3d_keymap.h"  /* WolfMap<>: drop-in-replacement für std::unordered_map */
+#include "wolf3d_keymap.h"  /* WolfMap<>: drop-in replacement for std::unordered_map */
 #if !defined(_WIN32)
 #	include <stdint.h>
 #	include <string.h>
@@ -92,10 +92,10 @@ void Quit(const char *errorStr, ...);
 
 #include "wl_menu.h"
 
-/* stdio FILE*-Redirect: alle Wolf-Sources die fopen/fread/fseek/etc.
- * benutzen, gehen über unsere wolf_*-Wrapper auf Furi-Storage. Steht am
- * Ende der include-Kaskade, nach <stdio.h>, sonst Konflikt mit den
- * Newlib-Deklarationen. */
+/* stdio FILE* redirect: all Wolf sources that use fopen/fread/fseek/etc.
+ * go through our wolf_* wrappers to Furi storage. Placed at the
+ * end of the include cascade, after <stdio.h>, otherwise it clashes with the
+ * newlib declarations. */
 #define fopen(p, m)        ((FILE*)wolf_fopen((p), (m)))
 #define fclose(f)          wolf_fclose((WolfFile*)(f))
 #define fread(b, s, n, f)  wolf_fread((b), (s), (n), (WolfFile*)(f))
@@ -1016,8 +1016,8 @@ void UpdateSoundLoc(void);
 =============================================================================
 */
 
-/* T-Embed-Anpassung: Spielgeschwindigkeit auf ~75 % gesenkt — mit Encoder
- * als Vorwärts-Trigger ist Original-Speed (35/70) zu schnell zu steuern. */
+/* T-Embed tweak: game speed lowered to ~75%; with the encoder as the
+ * forward trigger the original speed (35/70) is too fast to control. */
 #define BASEMOVE                26   /* war 35, ~75% */
 #define RUNMOVE                 53   /* war 70, ~75% */
 #define BASETURN                35

@@ -47,7 +47,7 @@ uint16_t* next_stripe() {
 /* Active 8-bit palette (256 entries x 3 bytes = 768 B). */
 uint8_t s_palette_rgb[256 * 3];
 
-/* longjmp-Buffer, in den Wolf4SDLs Quit() springt. */
+/* longjmp buffer that Wolf4SDL's Quit() jumps to. */
 jmp_buf s_quit_jmp;
 bool    s_quit_jmp_set = false;
 
@@ -106,7 +106,7 @@ void wolf3d_glue_teardown(void) {
 }
 
 void wolf3d_glue_show_splash(void) {
-    /* TODO: PNG → RGB565-C-Array wie doom_splash.c. Vorerst: schwarz. */
+    /* TODO: PNG -> RGB565 C array like doom_splash.c. Black for now. */
     if(!s_panel || !s_rgb_stripe[0]) return;
     const size_t bytes = static_cast<size_t>(s_panel_w) * STRIPE_H * sizeof(uint16_t);
     memset(s_rgb_stripe[0], 0, bytes);

@@ -30,7 +30,7 @@
 #define WOLF3D_DATA_DIR "/ext/apps_data/wolf3d"
 #define WOLF3D_VSWAP    WOLF3D_DATA_DIR "/VSWAP.WL1"
 
-extern int wolf_main(int argc, char* argv[]); /* Wolf4SDLs main(), siehe SDL.h */
+extern int wolf_main(int argc, char* argv[]); /* Wolf4SDL's main(), see SDL.h */
 
 static bool wolf3d_assets_present(void) {
     Storage* storage = furi_record_open(RECORD_STORAGE);
@@ -70,7 +70,7 @@ int32_t wolf3d_app(void* p) {
     /* Boot splash so the screen is not black while assets load. */
     wolf3d_glue_show_splash();
 
-    /* Speaker-HAL freigeben — Wolf3D will I2S_NUM_0 selbst. (TODO Stage 3) */
+    /* Release the speaker HAL: Wolf3D owns I2S_NUM_0 itself. (TODO stage 3) */
     furi_hal_speaker_deinit();
 
     /* BT teardown frees ~80 KB of DRAM. Irreversible; fine because we

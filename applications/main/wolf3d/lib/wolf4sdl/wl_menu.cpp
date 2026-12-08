@@ -3298,8 +3298,8 @@ DrawChangeView (int view)
 int
 CP_Quit (int)
 {
-    /* T-Embed-Anpassung: kein Y/N-Dialog — User will direkt raus.
-     * Quit() ruft via longjmp() unseren wolf3d_app cleanup-pfad. */
+    /* T-Embed tweak: no Y/N dialog, the user wants to leave right away.
+     * Quit() reaches our wolf3d_app cleanup path via longjmp(). */
     VW_UpdateScreen ();
     SD_MusicOff ();
     SD_StopSound ();

@@ -56,7 +56,7 @@ extern "C" int wolf_main(int argc, char* argv[]);
 #endif
 #define main wolf_main
 
-/* ---- Initialisierungs-Flags ---- */
+/* ---- Init flags ---- */
 #define SDL_INIT_VIDEO    0x00000020u
 #define SDL_INIT_AUDIO    0x00000010u
 #define SDL_INIT_JOYSTICK 0x00000200u
@@ -290,7 +290,7 @@ typedef struct SDL_Keysym {
 #define SDLK_F23            SDL_SCANCODE_TO_KEYCODE(114)
 #define SDLK_F24            SDL_SCANCODE_TO_KEYCODE(115)
 
-/* ASCII-symbols (Wolf4SDL erwartet sie als sc_-Mapping) */
+/* ASCII symbols (Wolf4SDL expects them as sc_ mapping) */
 #define SDLK_EXCLAIM        '!'
 #define SDLK_QUOTEDBL       '"'
 #define SDLK_HASH           '#'
@@ -308,7 +308,7 @@ typedef struct SDL_Keysym {
 #define SDLK_CARET          '^'
 #define SDLK_UNDERSCORE     '_'
 
-/* ---- Keymod-Bits ---- */
+/* ---- Keymod bits ---- */
 #define KMOD_NONE       0x0000
 #define KMOD_LSHIFT     0x0001
 #define KMOD_RSHIFT     0x0002
@@ -322,7 +322,7 @@ typedef struct SDL_Keysym {
 #define KMOD_CTRL       (KMOD_LCTRL|KMOD_RCTRL)
 #define KMOD_ALT        (KMOD_LALT|KMOD_RALT)
 
-/* ---- Audio-Format-Konstanten ---- */
+/* ---- Audio format constants ---- */
 #define AUDIO_U8        0x0008
 #define AUDIO_S8        0x8008
 #define AUDIO_U16LSB    0x0010
@@ -521,7 +521,7 @@ int     wolf_stat(const char* path, void* statbuf);
 int     wolf_unlink(const char* path);
 int     wolf_mkdir(const char* path, int mode);
 
-/* stdio FILE* wrapper — Wolf4SDL nutzt fopen/fread/fseek/ftell/fwrite/fclose. */
+/* stdio FILE* wrapper — Wolf4SDL uses fopen/fread/fseek/ftell/fwrite/fclose. */
 typedef struct WolfFile WolfFile;
 WolfFile* wolf_fopen(const char* path, const char* mode);
 int       wolf_fclose(WolfFile* f);

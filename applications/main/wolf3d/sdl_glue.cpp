@@ -29,7 +29,7 @@ extern "C" unsigned       bufferPitch  __attribute__((weak));
 /* Palette mirror for debug logs (wolf3d_glue.cpp holds the master buffer). */
 static uint8_t s_palette_dbg[256 * 3] = {0};
 
-/* Aus wolf3d_input.cpp */
+/* From wolf3d_input.cpp */
 extern "C" int  wolf3d_event_pop(SDL_Event* event);
 
 /* ---- Init / Teardown ---- */
@@ -131,7 +131,7 @@ extern "C" void SDL_RenderPresent(SDL_Renderer*) {
     }
     if(s_present_count <= 3 || s_present_count % 60 == 0) {
         const uint8_t* p = (const uint8_t*)screenBuffer->pixels;
-        /* Hex-dump erste 32 Pixel + Anzahl non-zero */
+        /* Hex dump of the first 32 pixels + non-zero count */
         size_t total = (size_t)screenBuffer->w * screenBuffer->h;
         size_t nz = 0;
         for(size_t i = 0; i < total; i++) if(p[i]) { nz++; if(nz > 100) break; }

@@ -10,6 +10,7 @@
 #include <esp_timer.h>
 #include <furi.h>
 #include <furi_hal_spi.h>
+#include <furi_hal_region.h>
 #include <furi_hal_resources.h>
 #include <cc1101.h>
 #include "boards/board.h"
@@ -681,7 +682,8 @@ bool furi_hal_subghz_is_tx_allowed(uint32_t value) {
         return false;
     }
 
-    return true;
+    /* Radio region from Settings > System; Off allows every band. */
+    return furi_hal_region_is_frequency_allowed(value);
 }
 
 uint32_t furi_hal_subghz_set_frequency(uint32_t value) {

@@ -11,6 +11,7 @@
 #include <momentum/settings.h>
 #include <storage/storage.h>
 #include <btshim.h>
+#include <furi_hal_region.h>
 #include <wifi/wlan_hal.h>
 
 #include <assets_icons.h>
@@ -264,6 +265,26 @@ static void desktop_clock_draw_callback(Canvas* canvas, void* context) {
         canvas_string_width(canvas, buffer) - 1 + (desktop->clock.minute % 10 == 1));
 
     canvas_draw_str_aligned(canvas, 0, 8, AlignLeft, AlignBottom, buffer);
+}
+
+/* Full transmit power: 8x8 antenna mast with an up arrow, drawn natively. */
+static void desktop_tx_boost_icon_draw_callback(Canvas* canvas, void* context) {
+    UNUSED(context);
+    furi_assert(canvas);
+
+    canvas_draw_line(canvas, 2, 2, 2, 7);
+    canvas_draw_line(canvas, 0, 0, 2, 2);
+    canvas_draw_line(canvas, 4, 0, 2, 2);
+    canvas_draw_line(canvas, 6, 1, 6, 7);
+    canvas_draw_line(canvas, 4, 3, 6, 1);
+    canvas_draw_line(canvas, 6, 1, 8, 3);
+}
+
+static void desktop_tx_boost_changed(void* context) {
+    Desktop* desktop = context;
+    view_port_enabled_set(
+        desktop->tx_boost_icon_viewport,
+        furi_hal_region_tx_is_max(FuriHalRadioWifi) || furi_hal_region_tx_is_max(FuriHalRadioBle));
 }
 
 static void desktop_stealth_mode_icon_draw_callback(Canvas* canvas, void* context) {
@@ -694,6 +715,16 @@ static Desktop* desktop_alloc(void) {
      * load-bearing, or the icon shows and counts against the clock from boot. */
     view_port_enabled_set(desktop->wake_icon_viewport, false);
     gui_add_view_port(desktop->gui, desktop->wake_icon_viewport, GuiLayerStatusBarLeft);
+
+    // Full transmit power icon (setting Max or an app holding a boost)
+    desktop->tx_boost_icon_viewport = view_port_alloc();
+    view_port_set_width(desktop->tx_boost_icon_viewport, 9);
+    view_port_draw_callback_set(
+        desktop->tx_boost_icon_viewport, desktop_tx_boost_icon_draw_callback, desktop);
+    view_port_enabled_set(desktop->tx_boost_icon_viewport, false);
+    gui_add_view_port(desktop->gui, desktop->tx_boost_icon_viewport, GuiLayerStatusBarLeft);
+    desktop_tx_boost_changed(desktop);
+    furi_hal_region_tx_subscribe(desktop_tx_boost_changed, desktop);
 
     // Unload animations before starting an application
     desktop->loader = furi_record_open(RECORD_LOADER);

@@ -73,6 +73,7 @@ void furi_hal_deinit_early(void) {
 
 void furi_hal_init(void) {
     furi_hal_rtc_init();
+    furi_hal_region_init();
     furi_hal_ext_pins_init();
     furi_hal_version_init();
     furi_hal_info_init();

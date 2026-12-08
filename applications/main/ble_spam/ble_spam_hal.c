@@ -6,6 +6,7 @@
 #include <esp_log.h>
 #include <furi.h>
 #include <furi_hal_random.h>
+#include <furi_hal_region.h>
 #include <host/ble_gap.h>
 #include <host/ble_hs.h>
 #include <nimble_glue.h>
@@ -55,19 +56,14 @@ bool ble_spam_hal_start(void) {
     esp_err_t err = nimble_glue_init("BLE");
     if(err != ESP_OK) return false;
     nimble_glue_configure_security(false, false, false, BLE_HS_IO_NO_INPUT_OUTPUT);
+    /* Full power while the app runs; the status bar shows the boost. */
+    furi_hal_region_tx_boost_acquire();
     err = nimble_glue_start(spam_on_sync, NULL);
     if(err != ESP_OK) {
         nimble_glue_stop();
+        furi_hal_region_tx_boost_release();
         return false;
     }
-
-#ifdef ESP_PWR_LVL_P21
-    esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_ADV, ESP_PWR_LVL_P21);
-    esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_DEFAULT, ESP_PWR_LVL_P21);
-#else
-    esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_ADV, ESP_PWR_LVL_P20);
-    esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_DEFAULT, ESP_PWR_LVL_P20);
-#endif
 
     s_adv_configured = false;
     s_advertising = false;
@@ -78,6 +74,7 @@ bool ble_spam_hal_start(void) {
 void ble_spam_hal_stop(void) {
     ble_spam_hal_stop_adv();
     nimble_glue_stop();
+    furi_hal_region_tx_boost_release();
 
     Bt* bt = furi_record_open(RECORD_BT);
     bt_start_stack(bt);

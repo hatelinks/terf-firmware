@@ -42,6 +42,9 @@ esp_err_t nimble_glue_stop(void);
 
 bool nimble_glue_is_initialized(void);
 bool nimble_glue_is_synced(void);
+
+/** Full transmit power (true) or the normal +9 dBm. Applies at once if synced. */
+void nimble_glue_set_tx_max(bool max);
 uint8_t nimble_glue_own_address_type(void);
 
 /** Remove every peer bond stored by NimBLE in NVS. */

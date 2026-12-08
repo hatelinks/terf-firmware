@@ -24,6 +24,7 @@
 #include <flipper_application/plugins/plugin_manager.h>
 #include <furi_hal_power.h>
 #include <furi_hal_mic.h>
+#include <furi_hal_region.h>
 #include <gui/gui.h>
 #include <gui/view_port.h>
 #include <gui/canvas.h>
@@ -749,6 +750,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x69996716, .address = (uint32_t)elements_scrollbar_pos }, /* elements_scrollbar_pos */
     { .hash = 0x6a15a036, .address = (uint32_t)furi_hal_speaker_policy_output_gain }, /* furi_hal_speaker_policy_output_gain */
     { .hash = 0x6a41c79a, .address = (uint32_t)&sequence_reset_red }, /* sequence_reset_red */
+    { .hash = 0x6a4f5f7d, .address = (uint32_t)furi_hal_region_tx_is_max }, /* furi_hal_region_tx_is_max */
     { .hash = 0x6aa146b5, .address = (uint32_t)nfc_device_alloc }, /* nfc_device_alloc */
     { .hash = 0x6aa6f432, .address = (uint32_t)subghz_setting_get_hopper_frequency }, /* subghz_setting_get_hopper_frequency */
     { .hash = 0x6aac992f, .address = (uint32_t)mjs_mk_foreign }, /* mjs_mk_foreign */
@@ -867,6 +869,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x870064dd, .address = (uint32_t)submenu_get_view }, /* submenu_get_view */
     { .hash = 0x871f6356, .address = (uint32_t)subghz_devices_deinit }, /* subghz_devices_deinit */
     { .hash = 0x873d52ca, .address = (uint32_t)flipper_format_insert_or_update_float }, /* flipper_format_insert_or_update_float */
+    { .hash = 0x873e109d, .address = (uint32_t)furi_hal_region_get_id }, /* furi_hal_region_get_id */
     { .hash = 0x8742c103, .address = (uint32_t)popup_alloc }, /* popup_alloc */
     { .hash = 0x8755c6d0, .address = (uint32_t)bit_lib_get_bits_16 }, /* bit_lib_get_bits_16 */
     { .hash = 0x8755c70e, .address = (uint32_t)bit_lib_get_bits_32 }, /* bit_lib_get_bits_32 */
@@ -952,6 +955,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x98b5951b, .address = (uint32_t)furi_hal_bt_extra_beacon_start }, /* furi_hal_bt_extra_beacon_start */
     { .hash = 0x99771d9a, .address = (uint32_t)furi_hal_light_blink_stop }, /* furi_hal_light_blink_stop */
     { .hash = 0x9990a6bd, .address = (uint32_t)nfc_free }, /* nfc_free */
+    { .hash = 0x99bbc59e, .address = (uint32_t)furi_hal_region_tx_boost_active }, /* furi_hal_region_tx_boost_active */
     { .hash = 0x99ef2e3e, .address = (uint32_t)compress_encode }, /* compress_encode */
     { .hash = 0x99f4abab, .address = (uint32_t)mf_desfire_get_application }, /* mf_desfire_get_application */
     { .hash = 0x99f4ff3a, .address = (uint32_t)esp_timer_get_time }, /* esp_timer_get_time */
@@ -1210,6 +1214,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xd05afca7, .address = (uint32_t)&sequence_error }, /* sequence_error */
     { .hash = 0xd05b251e, .address = (uint32_t)esp_wifi_get_mode }, /* esp_wifi_get_mode */
     { .hash = 0xd0b4f256, .address = (uint32_t)mbedtls_ctr_drbg_random }, /* mbedtls_ctr_drbg_random */
+    { .hash = 0xd1048f2c, .address = (uint32_t)furi_hal_region_tx_boost_acquire }, /* furi_hal_region_tx_boost_acquire */
     { .hash = 0xd126eea3, .address = (uint32_t)canvas_glyph_width }, /* canvas_glyph_width */
     { .hash = 0xd25b78fc, .address = (uint32_t)text_box_set_focus }, /* text_box_set_focus */
     { .hash = 0xd2a1cc32, .address = (uint32_t)furi_hal_bt_extra_beacon_set_data }, /* furi_hal_bt_extra_beacon_set_data */
@@ -1368,6 +1373,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xf0e42141, .address = (uint32_t)composite_api_resolver_get }, /* composite_api_resolver_get */
     { .hash = 0xf11bc8a4, .address = (uint32_t)subghz_transmitter_deserialize }, /* subghz_transmitter_deserialize */
     { .hash = 0xf125965c, .address = (uint32_t)mbedtls_sha1 }, /* mbedtls_sha1 */
+    { .hash = 0xf1e986c3, .address = (uint32_t)furi_hal_region_tx_boost_release }, /* furi_hal_region_tx_boost_release */
     { .hash = 0xf20d48ea, .address = (uint32_t)elements_progress_bar }, /* elements_progress_bar */
     { .hash = 0xf28769b3, .address = (uint32_t)ipaddr_addr }, /* ipaddr_addr */
     { .hash = 0xf28d8fc1, .address = (uint32_t)atan2f }, /* atan2f */

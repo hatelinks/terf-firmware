@@ -38,6 +38,26 @@ static struct {
     void* sync_context;
 } nimble_glue_state;
 
+/* Normal: +9 dBm, the controller default. Max: the S3 ceiling. DEFAULT is the
+ * fallback for every TX type not set explicitly (scan requests, connections). */
+static volatile bool nimble_glue_tx_max = false;
+
+static void nimble_glue_apply_tx_power(void) {
+#ifdef ESP_PWR_LVL_P21
+    const esp_power_level_t max = ESP_PWR_LVL_P21;
+#else
+    const esp_power_level_t max = ESP_PWR_LVL_P20;
+#endif
+    const esp_power_level_t level = nimble_glue_tx_max ? max : ESP_PWR_LVL_P9;
+    esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_ADV, level);
+    esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_DEFAULT, level);
+}
+
+void nimble_glue_set_tx_max(bool max) {
+    nimble_glue_tx_max = max;
+    if(nimble_glue_state.synced) nimble_glue_apply_tx_power();
+}
+
 static void nimble_glue_lock(void) {
     if(nimble_glue_state.mutex) {
         xSemaphoreTake(nimble_glue_state.mutex, portMAX_DELAY);
@@ -95,20 +115,7 @@ static void nimble_glue_on_sync(void) {
     SemaphoreHandle_t sync_sem = nimble_glue_state.sync_sem;
     nimble_glue_unlock();
 
-    if(rc == 0) {
-        /* Force the controller default TX power to the S3 maximum so every BLE
-         * transmission runs at full power: advertising, active-scan requests,
-         * and connections. DEFAULT is the fallback for any TX type not set
-         * explicitly, so it also covers scan and connection TX. Per-app code
-         * (e.g. BLE spam) may still raise ADV on its own session. */
-#ifdef ESP_PWR_LVL_P21
-        esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_ADV, ESP_PWR_LVL_P21);
-        esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_DEFAULT, ESP_PWR_LVL_P21);
-#else
-        esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_ADV, ESP_PWR_LVL_P20);
-        esp_ble_tx_power_set(ESP_BLE_PWR_TYPE_DEFAULT, ESP_PWR_LVL_P20);
-#endif
-    }
+    if(rc == 0) nimble_glue_apply_tx_power();
 
     if(sync_sem) {
         xSemaphoreGive(sync_sem);

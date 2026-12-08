@@ -100,21 +100,6 @@ FAPS = {
 ..........
 """,
     ),
-    "apps/Games/tamagotchi_p1.fap": (
-        "applications_user/tamagotchi_p1/tamagotchi_10px.png",
-        """
-...####...
-..#....#..
-.#......#.
-.#.####.#.
-#..#..#..#
-#..####..#
-#........#
-#..#..#..#
-.#......#.
-..######..
-""",
-    ),
     "apps/Games/wolf3d.fap": (
         "applications/main/wolf3d/wolf3d_10px.png",
         """

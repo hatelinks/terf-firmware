@@ -65,16 +65,17 @@ def problems(data, exported):
     strtab = sections[sh[6]][4]
     syms = []
     for pos in range(sh[4], sh[4] + sh[5], sh[9]):
-        st_name, _v, _s, st_info, _o, st_shndx = struct.unpack_from("<IIIBBH", data, pos)
-        syms.append((cstr(strtab + st_name) if st_name else "", st_info, st_shndx))
+        st_name, st_value, _s, st_info, _o, st_shndx = struct.unpack_from("<IIIBBH", data, pos)
+        syms.append((cstr(strtab + st_name) if st_name else "", st_info, st_shndx, st_value))
 
     missing = sorted(
-        {n for n, info, shndx in syms if shndx == 0 and n and (info >> 4) != 0 and symbol_hash(n) not in exported}
+        {n for n, info, shndx, _v in syms if shndx == 0 and n and (info >> 4) != 0 and symbol_hash(n) not in exported}
     )
     if missing:
         out.append("missing " + ", ".join(missing))
 
     bad_types, bad_targets = set(), set()
+    l32r_far = l32r_cross = 0
     for i, rel in enumerate(sections):
         if rel[1] != SHT_RELA or not names[i].startswith(".rela"):
             continue
@@ -82,17 +83,37 @@ def problems(data, exported):
         if target >= len(sections) or not sections[target][2] & SHF_ALLOC:
             continue  # the loader skips relocations of sections it does not load
         for pos in range(rel[4], rel[4] + rel[5], 12):
-            _off, info, _add = struct.unpack_from("<IIi", data, pos)
+            r_offset, info, addend = struct.unpack_from("<IIi", data, pos)
             sym, rtype = info >> 8, info & 0xFF
             if rtype not in SUPPORTED_RELOCS:
                 bad_types.add(rtype)
-            name, _info, shndx = syms[sym]
+            name, _info, shndx, value = syms[sym]
             if shndx == 0:
                 continue
             if shndx >= len(sections) or not sections[shndx][2] & SHF_ALLOC:
                 bad_targets.add(name or f"section {shndx}")
+                continue
+            if rtype != 20:  # R_XTENSA_SLOT0_OP
+                continue
+            insn = data[sections[target][4] + r_offset]
+            if insn & 0x08 or insn & 0x0F != 0x01:  # not a wide L32R
+                continue
+            if shndx != target:
+                # The loader places sections independently, so an L32R into
+                # another section may or may not reach it on the device.
+                l32r_cross += 1
+                continue
+            # L32R reaches only 256 KB backwards; within one section the
+            # distance is fixed at build time.
+            dist = value + addend - ((r_offset + 3) & ~3)
+            if dist & 3 or not -262144 <= dist <= -4:
+                l32r_far += 1
     if bad_types:
         out.append("unsupported relocation types " + ", ".join(map(str, sorted(bad_types))))
+    if l32r_cross:
+        out.append(f"{l32r_cross} L32R literal(s) in another section")
+    if l32r_far:
+        out.append(f"{l32r_far} L32R literal(s) out of range")
     if bad_targets:
         out.append("relocations into unloaded sections: " + ", ".join(sorted(bad_targets)))
     return out

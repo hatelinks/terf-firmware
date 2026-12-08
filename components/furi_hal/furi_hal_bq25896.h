@@ -39,6 +39,12 @@ void furi_hal_bq25896_enable_otg(void);
 void furi_hal_bq25896_disable_otg(void);
 bool furi_hal_bq25896_is_otg_enabled(void);
 
+/** Boost (USB power out) current limit, rounded down to a chip step, 500..2150 mA. */
+void furi_hal_bq25896_set_boost_limit_ma(uint16_t limit_ma);
+
+/** True if the boost converter reported a fault (overload, short). */
+bool furi_hal_bq25896_boost_fault(void);
+
 #ifdef __cplusplus
 }
 #endif

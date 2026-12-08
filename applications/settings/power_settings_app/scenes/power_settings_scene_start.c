@@ -50,6 +50,14 @@ static void power_settings_scene_start_cpu_changed(VariableItem* item) {
     power_api_set_settings(app->power, &app->settings);
 }
 
+/* Runtime switch, not saved: USB power out never survives a restart. */
+static void power_settings_scene_start_otg_changed(VariableItem* item) {
+    PowerSettingsApp* app = variable_item_get_context(item);
+    const uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, index ? "On" : "Off");
+    power_enable_otg(app->power, index != 0);
+}
+
 // change variable_item_list visible text and charge_supress_percent_settings when user change item in variable_item_list
 static void power_settings_scene_start_charge_supress_percent_changed(VariableItem* item) {
     PowerSettingsApp* app = variable_item_get_context(item);
@@ -113,6 +121,12 @@ void power_settings_scene_start_on_enter(void* context) {
         CHARGE_SUPRESS_PERCENT_COUNT);
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, charge_supress_percent_text[value_index]);
+
+    item = variable_item_list_add(
+        variable_item_list, "USB Power Out", 2, power_settings_scene_start_otg_changed, app);
+    value_index = power_is_otg_enabled(app->power) ? 1 : 0;
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, value_index ? "On" : "Off");
 
     item = variable_item_list_add(
         variable_item_list,

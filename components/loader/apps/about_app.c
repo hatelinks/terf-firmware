@@ -1,6 +1,7 @@
 #include <furi.h>
 #include <gui.h>
 #include <toolbox/fw_version.h>
+#include <toolbox/version.h>
 #include <view_dispatcher.h>
 #include <widget.h>
 
@@ -34,15 +35,25 @@ int32_t about_app(void* p) {
         FontPrimary,
         "TERF\nT-Embed CC1101");
 
+    /* The version number only changes on a release; the commit and build
+     * date tell builds apart. */
+    const Version* ver = version_get();
+    FuriString* info = furi_string_alloc_printf(
+        "T-Embed CC1101\nFW: %s%s (%s)\n%s",
+        FURI_ESP32_VERSION_FULL,
+        version_get_dirty_flag(ver) ? "*" : "",
+        version_get_githash(ver),
+        version_get_builddate(ver));
+
     widget_add_string_multiline_element(
         app->widget,
         64,
-        36,
+        30,
         AlignCenter,
         AlignTop,
         FontSecondary,
-        "T-Embed CC1101\n"
-        "FW: " FURI_ESP32_VERSION_FULL);
+        furi_string_get_cstr(info));
+    furi_string_free(info);
 
     View* widget_view = widget_get_view(app->widget);
     view_set_previous_callback(widget_view, about_app_exit);

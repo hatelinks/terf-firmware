@@ -502,6 +502,24 @@ static bool display_load_fast_spi(void) {
     return fast != 0;
 }
 
+/* Colour order as chosen by the user (red/blue swapped vs the board default). */
+static bool rb_swap = false;
+
+/* Write MADCTL with the board orientation bits plus the colour order.
+ * MY 0x80, MX 0x40, MV 0x20, BGR 0x08 -- the same bits esp_lcd writes. */
+static void display_apply_madctl(void) {
+    uint8_t madctl = 0;
+    if(BOARD_LCD_MIRROR_Y) madctl |= 0x80;
+    if(BOARD_LCD_MIRROR_X) madctl |= 0x40;
+    if(BOARD_LCD_SWAP_XY) madctl |= 0x20;
+#if defined(BOARD_LCD_COLOR_ORDER_BGR) && BOARD_LCD_COLOR_ORDER_BGR
+    if(!rb_swap) madctl |= 0x08;
+#else
+    if(rb_swap) madctl |= 0x08;
+#endif
+    esp_lcd_panel_io_tx_param(io_handle, 0x36 /* MADCTL */, &madctl, 1);
+}
+
 static esp_err_t display_panel_create(uint32_t freq_hz) {
     esp_lcd_panel_io_spi_config_t io_config = {
         .dc_gpio_num = gpio_lcd_dc.pin,
@@ -544,6 +562,7 @@ static esp_err_t display_panel_create(uint32_t freq_hz) {
     ESP_ERROR_CHECK(esp_lcd_panel_swap_xy(panel_handle, BOARD_LCD_SWAP_XY));
     ESP_ERROR_CHECK(esp_lcd_panel_mirror(panel_handle, BOARD_LCD_MIRROR_X, BOARD_LCD_MIRROR_Y));
     ESP_ERROR_CHECK(esp_lcd_panel_set_gap(panel_handle, BOARD_LCD_GAP_X, BOARD_LCD_GAP_Y));
+    if(rb_swap) display_apply_madctl();
 
     /* Pin down pixel format + normal display mode.
      *    COLMOD 0x55 = 16 bits/pixel (RGB565) — matches bits_per_pixel=16 above;
@@ -787,6 +806,16 @@ void furi_hal_display_blit_rgb565(
     display_wait_transfers();
 
     /* The GUI no longer knows what the panel shows. */
+    atomic_store(&full_dirty, true);
+    display_release();
+}
+
+void furi_hal_display_set_rb_swap(bool swap) {
+    if(swap == rb_swap) return;
+    if(!display_acquire()) return;
+    rb_swap = swap;
+    display_wait_transfers();
+    display_apply_madctl();
     atomic_store(&full_dirty, true);
     display_release();
 }

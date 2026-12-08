@@ -110,6 +110,9 @@ void furi_hal_display_sleep(void);
  */
 void furi_hal_display_set_fg_color(uint16_t color);
 
+/** Swap red and blue relative to the board default (MADCTL colour order). */
+void furi_hal_display_set_rb_swap(bool swap);
+
 /** Get the current UI foreground color (RGB565 byte-swapped). Useful for
  * spectrum/animation drivers that need to derive the next frame's color.
  */

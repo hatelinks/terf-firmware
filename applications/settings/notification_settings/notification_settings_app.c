@@ -631,7 +631,7 @@ static uint32_t notification_app_settings_exit(void* context) {
 
 /* --- UI Background gradient rows --- */
 static const char* const ui_bg_count_text[FURI_HAL_DISPLAY_GRADIENT_MAX_STOPS] = {
-    "1", "2", "3", "4",
+    "Off", "2 colors", "3 colors", "4 colors",
 };
 static const char* const ui_bg_stop_label[FURI_HAL_DISPLAY_GRADIENT_MAX_STOPS] = {
     "Color 1", "Color 2", "Color 3", "Color 4",
@@ -721,6 +721,15 @@ static void ui_bg_count_changed(VariableItem* item) {
         app->view_dispatcher, NOTIFICATION_SETTINGS_EVENT_REBUILD_LIST);
 }
 
+static void panel_rb_changed(VariableItem* item) {
+    NotificationAppSettings* app = variable_item_get_context(item);
+    const uint8_t idx = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, idx ? "Swapped" : "Normal");
+    app->notification->settings.panel_swap_rb = (idx != 0);
+    notification_apply_ui_color(app->notification);
+    notification_message_save_settings(app->notification);
+}
+
 static void ui_bg_dir_changed(VariableItem* item) {
     NotificationAppSettings* app = variable_item_get_context(item);
     const uint8_t idx = variable_item_get_current_value_index(item);
@@ -749,6 +758,26 @@ static void ui_bg_stop_changed(VariableItem* item) {
     if(row < app->ui_bg_first_stop_row) return;
     const uint8_t stop = row - app->ui_bg_first_stop_row;
     if(stop >= FURI_HAL_DISPLAY_GRADIENT_MAX_STOPS) return;
+
+    /* Spectrum is an animation, not a fixed color, so a gradient stop cannot
+     * use it: step over it in the direction the wheel was turned. */
+    if(index == UI_COLOR_COUNT - 1) {
+        const uint8_t prev = s->ui_bg_stop_index[stop];
+        const uint8_t skip = (prev < index) ? UI_COLOR_COUNT : UI_COLOR_COUNT - 2;
+        variable_item_set_current_value_index(item, skip);
+        if(skip < UI_COLOR_COUNT) {
+            s->ui_bg_stop_index[stop] = skip;
+            variable_item_set_current_value_text(item, ui_color_text[skip]);
+            notification_apply_ui_color(app->notification);
+            notification_message_save_settings(app->notification);
+            return;
+        }
+        app->picker_target = stop + 1;
+        variable_item_set_current_value_text(item, "Custom");
+        view_dispatcher_send_custom_event(
+            app->view_dispatcher, NOTIFICATION_SETTINGS_EVENT_OPEN_PICKER);
+        return;
+    }
 
     if(index < UI_COLOR_COUNT) {
         s->ui_bg_stop_index[stop] = index;
@@ -809,7 +838,7 @@ static void build_settings_list(NotificationAppSettings* app) {
     }
 
     item = variable_item_list_add(
-        app->variable_item_list, "Colors",
+        app->variable_item_list, "Gradient",
         FURI_HAL_DISPLAY_GRADIENT_MAX_STOPS, ui_bg_count_changed, app);
     variable_item_set_current_value_index(item, stops - 1);
     variable_item_set_current_value_text(item, ui_bg_count_text[stops - 1]);
@@ -853,6 +882,13 @@ static void build_settings_list(NotificationAppSettings* app) {
                       ? app->notification->settings.ui_fg_color_index : 0;
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, ui_color_text[value_index]);
+
+    /* Panel colour order. Normal is right for most units; if red and blue
+     * look swapped (Cyan shows as Yellow), switch to Swapped. */
+    item = variable_item_list_add(app->variable_item_list, "Red/Blue", 2, panel_rb_changed, app);
+    variable_item_set_current_value_index(item, app->notification->settings.panel_swap_rb ? 1 : 0);
+    variable_item_set_current_value_text(
+        item, app->notification->settings.panel_swap_rb ? "Swapped" : "Normal");
 
     /* WS2812 ring controls — only added when the board actually has a ring
      * (furi_hal_light_pixel_count() > 0). Boards without a ring (Waveshare

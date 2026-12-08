@@ -54,11 +54,9 @@
 #define BOARD_LCD_GAP_X         0       /* TODO: verify gap on hardware */
 #define BOARD_LCD_GAP_Y         35      /* TODO: verify gap on hardware */
 #define BOARD_LCD_BL_ACTIVE_LOW false   /* Backlight is active-high */
-/* The panel takes BGR. With RGB order, every software packer (which writes
- * R/G/B in their normal RGB565 positions) showed red and blue swapped on
- * hardware: UI Background "Orange" and "Red" rendered blue, "Blue" rendered
- * red, and the default orange looked cyan. */
-#define BOARD_LCD_COLOR_ORDER_BGR 1
+/* Software packers write normal RGB565, so the panel is driven as RGB. If a
+ * unit shows red and blue swapped, Settings -> Display has "Red/Blue". */
+#define BOARD_LCD_COLOR_ORDER_BGR 0
 
 /* Flipper framebuffer → display color mapping (RGB565, native byte order) */
 #define BOARD_LCD_FG_COLOR      0xA0FD  /* Flipper Orange 0xFDA0 byte-swapped for S3 SPI */

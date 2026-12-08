@@ -725,6 +725,13 @@ static void power_tick_callback(void* context) {
         power->is_otg_requested = false;
     }
 
+    // USB power out must not drain a low battery.
+    if(furi_hal_power_is_otg_enabled() && power->info.charge <= 10) {
+        FURI_LOG_W(TAG, "Battery low, disabling OTG");
+        furi_hal_power_disable_otg();
+        power->is_otg_requested = false;
+    }
+
     // Change OTG state if needed (i.e. after disconnecting USB power)
     if(power->is_otg_requested &&
        (!power->info.is_otg_enabled && power->info.voltage_vbus < 4.5f)) {

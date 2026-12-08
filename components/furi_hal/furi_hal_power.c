@@ -600,17 +600,25 @@ uint32_t furi_hal_power_get_cpu_mhz(void) {
     return (uint32_t)(esp_clk_cpu_freq() / 1000000);
 }
 
+/* USB power out is limited to what a small battery and common USB devices
+ * can take: 750 mA. */
+#define FURI_HAL_POWER_OTG_LIMIT_MA 750
+
 bool furi_hal_power_enable_otg(void) {
-    furi_hal_power.otg_enabled = true;
-    return true;
+    if(!furi_hal_bq25896_is_present()) return false;
+    furi_hal_bq25896_set_boost_limit_ma(FURI_HAL_POWER_OTG_LIMIT_MA);
+    furi_hal_bq25896_enable_otg();
+    furi_hal_power.otg_enabled = furi_hal_bq25896_is_otg_enabled();
+    return furi_hal_power.otg_enabled;
 }
 
 void furi_hal_power_disable_otg(void) {
+    furi_hal_bq25896_disable_otg();
     furi_hal_power.otg_enabled = false;
 }
 
 bool furi_hal_power_check_otg_fault(void) {
-    return false;
+    return furi_hal_power.otg_enabled && furi_hal_bq25896_boost_fault();
 }
 
 void furi_hal_power_check_otg_status(void) {

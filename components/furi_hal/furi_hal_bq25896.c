@@ -240,6 +240,29 @@ void furi_hal_bq25896_disable_otg(void) {
     bq25896_write_reg(REG03, reg03);
 }
 
+void furi_hal_bq25896_set_boost_limit_ma(uint16_t limit_ma) {
+    if(!bq25896_present) return;
+    /* REG0A[2:0] BOOST_LIM: 0.5 0.75 1.2 1.4 1.65 1.875 2.15 A. */
+    static const uint16_t steps[] = {500, 750, 1200, 1400, 1650, 1875, 2150};
+    uint8_t code = 0;
+    for(uint8_t i = 0; i < sizeof(steps) / sizeof(steps[0]); i++) {
+        if(steps[i] <= limit_ma) code = i;
+    }
+    uint8_t reg0a = 0;
+    if(!bq25896_read_reg(REG0A, &reg0a)) return;
+    reg0a = (reg0a & ~0x07) | code;
+    bq25896_write_reg(REG0A, reg0a);
+}
+
+bool furi_hal_bq25896_boost_fault(void) {
+    if(!bq25896_present) return false;
+    /* REG0C faults are latched: the first read returns the old state. */
+    uint8_t reg0c = 0;
+    bq25896_read_reg(REG0C, &reg0c);
+    if(!bq25896_read_reg(REG0C, &reg0c)) return false;
+    return (reg0c & 0x40) != 0; /* BOOST_FAULT */
+}
+
 bool furi_hal_bq25896_is_otg_enabled(void) {
     if(!bq25896_present) return false;
     uint8_t reg03 = 0;

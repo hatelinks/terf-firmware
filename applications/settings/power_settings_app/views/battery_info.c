@@ -111,8 +111,8 @@ static void format_temperature(char* out, size_t size, float celsius) {
 
 /* Second page: the gauge extras and chip state, one line each. */
 static void battery_info_draw_details(Canvas* canvas, BatteryInfoModel* model) {
-    char line[40];
-    char value[20];
+    char line[64];
+    char value[32];
     int y = 10;
     const int step = 10;
 

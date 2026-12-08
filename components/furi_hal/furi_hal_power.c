@@ -174,6 +174,9 @@ static void furi_hal_power_ensure_initialized(void) {
     furi_hal_power.charge_voltage_limit =
         furi_hal_power_quantize_charge_limit(FURI_HAL_POWER_FULL_BATTERY_VOLTAGE_V);
 
+    /* No battery divider on this board: the gauge measures the cell. */
+    if(gpio_battery_sense.pin == UINT16_MAX) return;
+
     adc_unit_t adc_unit = ADC_UNIT_1;
     adc_channel_t adc_channel = ADC_CHANNEL_0;
     const esp_err_t map_result =

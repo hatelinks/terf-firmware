@@ -47,6 +47,16 @@ uint16_t furi_hal_bq27220_get_full_charge_capacity_mah(void);
 /** Get design capacity in mAh */
 uint16_t furi_hal_bq27220_get_design_capacity_mah(void);
 
+/** Charge cycles counted by the gauge. */
+uint16_t furi_hal_bq27220_get_cycle_count(void);
+
+/** Minutes to empty / to full at the present rate; UINT16_MAX when not applicable. */
+uint16_t furi_hal_bq27220_get_time_to_empty_min(void);
+uint16_t furi_hal_bq27220_get_time_to_full_min(void);
+
+/** Average power in mW; negative while discharging. */
+int16_t furi_hal_bq27220_get_avg_power_mw(void);
+
 #ifdef __cplusplus
 }
 #endif

@@ -18,6 +18,7 @@
 #include <esp_log.h>
 #include <esp_sleep.h>
 #include <esp_pm.h>
+#include <driver/temperature_sensor.h>
 #include <esp_private/esp_clk.h>
 #include <soc/soc_caps.h>
 #include <driver/i2c.h>
@@ -557,6 +558,38 @@ bool furi_hal_power_set_cpu_mhz(uint32_t mhz) {
 #else
     return false;
 #endif
+}
+
+float furi_hal_power_get_chip_temperature(void) {
+    static temperature_sensor_handle_t tsens = NULL;
+    static bool tsens_failed = false;
+    if(!tsens && !tsens_failed) {
+        temperature_sensor_config_t cfg = TEMPERATURE_SENSOR_CONFIG_DEFAULT(-10, 80);
+        if(temperature_sensor_install(&cfg, &tsens) != ESP_OK ||
+           temperature_sensor_enable(tsens) != ESP_OK) {
+            tsens_failed = true;
+            tsens = NULL;
+        }
+    }
+    float celsius = 0.0f;
+    if(!tsens || temperature_sensor_get_celsius(tsens, &celsius) != ESP_OK) return NAN;
+    return celsius;
+}
+
+uint32_t furi_hal_power_get_battery_cycles(void) {
+    return furi_hal_bq27220_is_present() ? furi_hal_bq27220_get_cycle_count() : 0;
+}
+
+uint32_t furi_hal_power_get_time_to_empty_min(void) {
+    return furi_hal_bq27220_is_present() ? furi_hal_bq27220_get_time_to_empty_min() : UINT16_MAX;
+}
+
+uint32_t furi_hal_power_get_time_to_full_min(void) {
+    return furi_hal_bq27220_is_present() ? furi_hal_bq27220_get_time_to_full_min() : UINT16_MAX;
+}
+
+int32_t furi_hal_power_get_avg_power_mw(void) {
+    return furi_hal_bq27220_is_present() ? furi_hal_bq27220_get_avg_power_mw() : 0;
 }
 
 uint32_t furi_hal_power_get_cpu_mhz(void) {

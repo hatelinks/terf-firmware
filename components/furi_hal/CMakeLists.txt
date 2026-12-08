@@ -50,7 +50,7 @@ set(FURI_HAL_REQUIRES
     furi perf_probe toolbox input driver esp_lcd fatfs sdmmc datetime
     ble_hid ble_serial ble_profile furi_ble flipper_protobuf
     nimble_glue bt
-    esp_adc esp_pm esp_driver_rmt esp_driver_i2s nvs_flash
+    esp_adc esp_pm esp_driver_tsens esp_driver_rmt esp_driver_i2s nvs_flash
     app_update esp_partition esp_hw_support esp_security efuse mbedtls esp_app_format
 )
 

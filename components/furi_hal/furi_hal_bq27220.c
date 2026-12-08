@@ -26,6 +26,10 @@ static const char* TAG = "BQ27220";
 #define BQ27220_REG_CHARGE_PCT  0x2C
 #define BQ27220_REG_HEALTH_PCT  0x2E
 #define BQ27220_REG_DESIGN_CAP  0x3C
+#define BQ27220_REG_TTE         0x16 /* TimeToEmpty, min, 0xFFFF = n/a */
+#define BQ27220_REG_TTF         0x18 /* TimeToFull, min, 0xFFFF = n/a */
+#define BQ27220_REG_AVG_POWER   0x24 /* AveragePower, mW, signed */
+#define BQ27220_REG_CYCLES      0x2A /* CycleCount */
 
 /* I2C configuration — shared with NFC (PN532) and Qwiic */
 #if defined(BOARD_PIN_QWIIC_SDA) && defined(BOARD_PIN_QWIIC_SCL)
@@ -153,4 +157,24 @@ uint16_t furi_hal_bq27220_get_full_charge_capacity_mah(void) {
 uint16_t furi_hal_bq27220_get_design_capacity_mah(void) {
     if(!bq27220_present) return 0;
     return bq27220_read_word(BQ27220_REG_DESIGN_CAP);
+}
+
+uint16_t furi_hal_bq27220_get_cycle_count(void) {
+    if(!bq27220_present) return 0;
+    return bq27220_read_word(BQ27220_REG_CYCLES);
+}
+
+uint16_t furi_hal_bq27220_get_time_to_empty_min(void) {
+    if(!bq27220_present) return UINT16_MAX;
+    return bq27220_read_word(BQ27220_REG_TTE);
+}
+
+uint16_t furi_hal_bq27220_get_time_to_full_min(void) {
+    if(!bq27220_present) return UINT16_MAX;
+    return bq27220_read_word(BQ27220_REG_TTF);
+}
+
+int16_t furi_hal_bq27220_get_avg_power_mw(void) {
+    if(!bq27220_present) return 0;
+    return (int16_t)bq27220_read_word(BQ27220_REG_AVG_POWER);
 }

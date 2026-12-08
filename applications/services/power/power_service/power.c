@@ -673,6 +673,29 @@ static void power_charge_supress(Power* power) {
     }
 }
 
+/* Charging pauses above this battery temperature and resumes below the
+ * lower one. The gauge reading is used: the charger's NTC input is tied to
+ * fixed resistors on this board. */
+#define POWER_CHARGE_HOT_C    45.0f
+#define POWER_CHARGE_RESUME_C 40.0f
+
+static void power_charge_heat_guard(Power* power) {
+    if(!power->info.gauge_is_ok) return;
+    const bool on_usb = power->info.voltage_vbus >= 4.5f;
+    const float t = power->info.temperature_gauge;
+    if(!power->charge_hot) {
+        if(on_usb && t >= POWER_CHARGE_HOT_C) {
+            power->charge_hot = true;
+            furi_hal_power_suppress_charge_enter();
+            FURI_LOG_W(TAG, "Battery %.1f C: charging paused", (double)t);
+        }
+    } else if(!on_usb || t <= POWER_CHARGE_RESUME_C) {
+        power->charge_hot = false;
+        furi_hal_power_suppress_charge_exit();
+        FURI_LOG_I(TAG, "Battery %.1f C: charging resumed", (double)t);
+    }
+}
+
 static void power_tick_callback(void* context) {
     furi_assert(context);
     Power* power = context;
@@ -687,6 +710,8 @@ static void power_tick_callback(void* context) {
     power_check_battery_level_change(power);
     // charge supress arm/disarm
     power_charge_supress(power);
+    // pause charging while the battery is too warm
+    power_charge_heat_guard(power);
     // low battery: Economy, ring off, radios off
     power_saver_check(power);
     // Update battery view port
@@ -805,6 +830,7 @@ int32_t power_srv(void* p) {
     // power service settings initialization
     power->settings = (PowerSettings){.profile = PowerProfileBalanced, .manual_cpu_mhz_div = 16};
     power->saver_active = false;
+    power->charge_hot = false;
     power->cpu_mhz_applied = furi_hal_power_get_cpu_mhz();
     power_init_settings(power);
     power_profile_apply(power);

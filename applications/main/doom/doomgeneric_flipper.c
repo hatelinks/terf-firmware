@@ -28,7 +28,11 @@ typedef struct {
 
 static DoomKeyQueue s_keyq;
 static FuriMutex* s_keyq_mutex = NULL;
-static uint16_t* s_rgb_stripe = NULL;
+/* Two stripes used in turn: esp_lcd sends a stripe by DMA after
+ * draw_bitmap returns, so the stripe just handed over must not be refilled
+ * until the next draw call has waited for it. */
+static uint16_t* s_rgb_stripe[2] = {NULL, NULL};
+static uint8_t s_stripe_next = 0;
 static uint16_t s_stripe_h = 0; /* panel rows per DMA transfer */
 static esp_lcd_panel_handle_t s_panel = NULL;
 static uint16_t s_panel_w = 0;
@@ -96,7 +100,7 @@ void DG_Init(void) {
  * actually brings the image closer to a correct 1:1 pixel aspect. No
  * cropping, the full play area + HUD is visible. */
 void DG_DrawFrame(void) {
-    if(!s_panel || !s_rgb_stripe) return;
+    if(!s_panel || !s_rgb_stripe[0]) return;
 
     const uint16_t panel_w = s_panel_w;
     const uint16_t panel_h = s_panel_h;
@@ -109,6 +113,8 @@ void DG_DrawFrame(void) {
     furi_hal_spi_bus_lock();
     for(uint16_t y0 = 0; y0 < panel_h; y0 += stripe_h) {
         uint16_t rows = (y0 + stripe_h > panel_h) ? (panel_h - y0) : stripe_h;
+        uint16_t* stripe = s_rgb_stripe[s_stripe_next];
+        s_stripe_next ^= 1;
         for(uint16_t row = 0; row < rows; row++) {
             uint16_t panel_y = y0 + row;
             /* Nearest-neighbour vertical scale: map panel_y in [0..panel_h) to
@@ -116,7 +122,7 @@ void DG_DrawFrame(void) {
             uint16_t doom_y = (uint16_t)(((uint32_t)panel_y * doom_h + panel_h / 2) / panel_h);
             if(doom_y >= doom_h) doom_y = doom_h - 1;
             const uint32_t* src_row = &src[(uint32_t)doom_y * doom_w];
-            uint16_t* dst_row = &s_rgb_stripe[row * panel_w];
+            uint16_t* dst_row = &stripe[row * panel_w];
             uint16_t copy_w = doom_w < panel_w ? doom_w : panel_w;
             for(uint16_t x = 0; x < copy_w; x++) {
                 uint32_t rgba = src_row[x];
@@ -129,7 +135,7 @@ void DG_DrawFrame(void) {
             /* Right-side letterbox fill if panel is wider than Doom */
             for(uint16_t x = copy_w; x < panel_w; x++) dst_row[x] = 0;
         }
-        esp_lcd_panel_draw_bitmap(s_panel, 0, y0, panel_w, y0 + rows, s_rgb_stripe);
+        esp_lcd_panel_draw_bitmap(s_panel, 0, y0, panel_w, y0 + rows, stripe);
     }
     furi_hal_spi_bus_unlock();
 }
@@ -166,20 +172,26 @@ void DG_SetWindowTitle(const char* title) {
  * has allocated DG_ScreenBuffer. Allocates the stripe buffer in DMA-capable
  * internal RAM. */
 bool doom_flipper_alloc_stripe(void) {
-    if(s_rgb_stripe) return true;
+    if(s_rgb_stripe[0]) return true;
     /* Internal DMA RAM is tight and fragmented once the FAP is loaded. Try
-     * the fast 16-row stripe first and fall back to fewer rows per transfer;
-     * a smaller stripe only costs a few more SPI transactions per frame. */
+     * the fast 16-row stripes first and fall back to fewer rows per transfer;
+     * smaller stripes only cost a few more SPI transactions per frame. */
     static const uint16_t rows_try[] = {16, 8, 4, 2, 1};
     for(size_t i = 0; i < sizeof(rows_try) / sizeof(rows_try[0]); i++) {
         size_t bytes = (size_t)s_panel_w * rows_try[i] * sizeof(uint16_t);
-        s_rgb_stripe = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-        if(s_rgb_stripe) {
+        s_rgb_stripe[0] = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+        s_rgb_stripe[1] = heap_caps_malloc(bytes, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
+        if(s_rgb_stripe[0] && s_rgb_stripe[1]) {
             s_stripe_h = rows_try[i];
+            s_stripe_next = 0;
             FURI_LOG_I(
-                DOOM_TAG, "stripe: %u rows (%u bytes)", (unsigned)s_stripe_h, (unsigned)bytes);
+                DOOM_TAG, "stripes: 2 x %u rows (%u bytes each)", (unsigned)s_stripe_h, (unsigned)bytes);
             return true;
         }
+        free(s_rgb_stripe[0]);
+        free(s_rgb_stripe[1]);
+        s_rgb_stripe[0] = NULL;
+        s_rgb_stripe[1] = NULL;
     }
     FURI_LOG_E(
         DOOM_TAG,
@@ -189,9 +201,9 @@ bool doom_flipper_alloc_stripe(void) {
 }
 
 void doom_flipper_free_stripe(void) {
-    if(s_rgb_stripe) {
-        free(s_rgb_stripe);
-        s_rgb_stripe = NULL;
-        s_stripe_h = 0;
-    }
+    free(s_rgb_stripe[0]);
+    free(s_rgb_stripe[1]);
+    s_rgb_stripe[0] = NULL;
+    s_rgb_stripe[1] = NULL;
+    s_stripe_h = 0;
 }

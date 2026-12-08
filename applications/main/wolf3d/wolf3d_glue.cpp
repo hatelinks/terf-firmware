@@ -32,7 +32,17 @@ uint16_t                s_panel_h = 0;
 
 /* DMA-fähiger Stripe-Buffer (RGB565, 16 Zeilen ≈ 10 KB). */
 constexpr int STRIPE_H = 16;
-uint16_t* s_rgb_stripe = nullptr;
+/* Two stripes used in turn: esp_lcd sends a stripe by DMA after
+ * draw_bitmap returns, so the stripe just handed over must not be refilled
+ * until the next draw call has waited for it. */
+uint16_t* s_rgb_stripe[2] = {nullptr, nullptr};
+uint8_t   s_stripe_next = 0;
+
+uint16_t* next_stripe() {
+    uint16_t* stripe = s_rgb_stripe[s_stripe_next];
+    s_stripe_next ^= 1;
+    return stripe;
+}
 
 /* Aktive 8-bit-Palette (256 Einträge × 3 Bytes = 768 B). */
 uint8_t s_palette_rgb[256 * 3];
@@ -66,21 +76,28 @@ void wolf3d_glue_setup(Gui* gui, FuriPubSub* input_events) {
     s_panel_h = furi_hal_display_get_v_res();
 
     size_t bytes = static_cast<size_t>(s_panel_w) * STRIPE_H * sizeof(uint16_t);
-    s_rgb_stripe = static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_DMA));
-    if(!s_rgb_stripe) {
-        FURI_LOG_E(TAG, "stripe alloc failed (%u bytes)", static_cast<unsigned>(bytes));
+    for(int i = 0; i < 2; i++) {
+        s_rgb_stripe[i] = static_cast<uint16_t*>(heap_caps_malloc(bytes, MALLOC_CAP_DMA));
     }
+    if(!s_rgb_stripe[0] || !s_rgb_stripe[1]) {
+        FURI_LOG_E(TAG, "stripe alloc failed (2 x %u bytes)", static_cast<unsigned>(bytes));
+        heap_caps_free(s_rgb_stripe[0]);
+        heap_caps_free(s_rgb_stripe[1]);
+        s_rgb_stripe[0] = nullptr;
+        s_rgb_stripe[1] = nullptr;
+    }
+    s_stripe_next = 0;
 
     memset(s_palette_rgb, 0, sizeof(s_palette_rgb));
 
-    FURI_LOG_I(TAG, "glue ready: %ux%u panel, stripe=%p", s_panel_w, s_panel_h, s_rgb_stripe);
+    FURI_LOG_I(TAG, "glue ready: %ux%u panel, stripe=%p", s_panel_w, s_panel_h, s_rgb_stripe[0]);
 }
 
 void wolf3d_glue_teardown(void) {
     wolf3d_input_deinit();
-    if(s_rgb_stripe) {
-        heap_caps_free(s_rgb_stripe);
-        s_rgb_stripe = nullptr;
+    for(int i = 0; i < 2; i++) {
+        heap_caps_free(s_rgb_stripe[i]);
+        s_rgb_stripe[i] = nullptr;
     }
     if(s_canvas && s_gui) {
         gui_direct_draw_release(s_gui);
@@ -90,12 +107,14 @@ void wolf3d_glue_teardown(void) {
 
 void wolf3d_glue_show_splash(void) {
     /* TODO: PNG → RGB565-C-Array wie doom_splash.c. Vorerst: schwarz. */
-    if(!s_panel || !s_rgb_stripe) return;
-    memset(s_rgb_stripe, 0, static_cast<size_t>(s_panel_w) * STRIPE_H * sizeof(uint16_t));
+    if(!s_panel || !s_rgb_stripe[0]) return;
+    const size_t bytes = static_cast<size_t>(s_panel_w) * STRIPE_H * sizeof(uint16_t);
+    memset(s_rgb_stripe[0], 0, bytes);
+    memset(s_rgb_stripe[1], 0, bytes);
     furi_hal_spi_bus_lock();
     for(int y = 0; y < s_panel_h; y += STRIPE_H) {
         int rows = (y + STRIPE_H > s_panel_h) ? (s_panel_h - y) : STRIPE_H;
-        esp_lcd_panel_draw_bitmap(s_panel, 0, y, s_panel_w, y + rows, s_rgb_stripe);
+        esp_lcd_panel_draw_bitmap(s_panel, 0, y, s_panel_w, y + rows, next_stripe());
     }
     furi_hal_spi_bus_unlock();
 }
@@ -125,7 +144,7 @@ void wolf3d_glue_set_palette(const uint8_t* rgb_triplets, int first, int count) 
 
 void wolf3d_glue_present_indexed(const uint8_t* pixels,
                                  int width, int height, int pitch) {
-    if(!s_panel || !s_rgb_stripe || !pixels) return;
+    if(!s_panel || !s_rgb_stripe[0] || !pixels) return;
 
     const uint16_t panel_w = s_panel_w;
     const uint16_t panel_h = s_panel_h;
@@ -135,6 +154,7 @@ void wolf3d_glue_present_indexed(const uint8_t* pixels,
     furi_hal_spi_bus_lock();
     for(uint16_t y0 = 0; y0 < panel_h; y0 += STRIPE_H) {
         uint16_t rows = (y0 + STRIPE_H > panel_h) ? (panel_h - y0) : STRIPE_H;
+        uint16_t* stripe = next_stripe();
         for(uint16_t row = 0; row < rows; row++) {
             uint16_t panel_y = y0 + row;
             /* Vertical nearest-neighbour: panel_y → game_y */
@@ -142,7 +162,7 @@ void wolf3d_glue_present_indexed(const uint8_t* pixels,
                 (static_cast<uint32_t>(panel_y) * game_h + panel_h / 2) / panel_h);
             if(game_y >= game_h) game_y = game_h - 1;
             const uint8_t* src_row = pixels + static_cast<uint32_t>(game_y) * pitch;
-            uint16_t* dst_row = &s_rgb_stripe[row * panel_w];
+            uint16_t* dst_row = &stripe[row * panel_w];
             uint16_t copy_w = (game_w < panel_w) ? game_w : panel_w;
             for(uint16_t x = 0; x < copy_w; x++) {
                 uint8_t idx = src_row[x];
@@ -151,7 +171,7 @@ void wolf3d_glue_present_indexed(const uint8_t* pixels,
             }
             for(uint16_t x = copy_w; x < panel_w; x++) dst_row[x] = 0;
         }
-        esp_lcd_panel_draw_bitmap(s_panel, 0, y0, panel_w, y0 + rows, s_rgb_stripe);
+        esp_lcd_panel_draw_bitmap(s_panel, 0, y0, panel_w, y0 + rows, stripe);
     }
     furi_hal_spi_bus_unlock();
 }

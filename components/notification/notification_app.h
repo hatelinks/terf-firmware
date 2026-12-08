@@ -119,6 +119,10 @@ typedef struct {
      * Master switch for the WS2812 ring. Off keeps the ring dark for the
      * ambient light and for every app. */
     bool led_ring_enabled;
+
+    /* --- Added in settings version 0x0F --- */
+    /* Swap red and blue on the panel, for units whose colour order differs. */
+    bool panel_swap_rb;
 } NotificationSettings;
 
 struct NotificationApp {

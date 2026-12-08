@@ -30,7 +30,8 @@
 
 #define NOTIFICATION_SETTINGS_PATH    INT_PATH(".notification.settings")
 #define NOTIFICATION_SETTINGS_MAGIC   0x42
-#define NOTIFICATION_SETTINGS_VERSION 0x0E /* 0x0E: LED ring switch appended */
+#define NOTIFICATION_SETTINGS_VERSION 0x0F /* 0x0F: panel R/B swap appended */
+#define NOTIFICATION_SETTINGS_VERSION_0E 0x0E /* 0x0E: LED ring switch appended */
 #define NOTIFICATION_SETTINGS_VERSION_0D 0x0D /* 0x0D: idle delays reset to defaults */
 /* Same layout as 0x0D. Loaded once to keep everything except the idle delays,
  * which older builds could leave shorter than the defaults. */
@@ -450,6 +451,25 @@ static bool notification_load_settings(NotificationApp* app) {
         NOTIFICATION_SETTINGS_MAGIC,
         NOTIFICATION_SETTINGS_VERSION);
     if(!ok) {
+        /* 0x0E is the current layout without the panel swap. */
+        tmp = app->settings;
+        ok = saved_struct_load(
+            NOTIFICATION_SETTINGS_PATH,
+            &tmp,
+            offsetof(NotificationSettings, panel_swap_rb),
+            NOTIFICATION_SETTINGS_MAGIC,
+            NOTIFICATION_SETTINGS_VERSION_0E);
+        if(ok) {
+            saved_struct_save(
+                NOTIFICATION_SETTINGS_PATH,
+                &tmp,
+                sizeof(NotificationSettings),
+                NOTIFICATION_SETTINGS_MAGIC,
+                NOTIFICATION_SETTINGS_VERSION);
+            FURI_LOG_I(TAG, "Settings upgraded to 0x0F");
+        }
+    }
+    if(!ok) {
         /* 0x0D is the current layout without the fields appended after it. */
         tmp = app->settings;
         ok = saved_struct_load(
@@ -465,7 +485,7 @@ static bool notification_load_settings(NotificationApp* app) {
                 sizeof(NotificationSettings),
                 NOTIFICATION_SETTINGS_MAGIC,
                 NOTIFICATION_SETTINGS_VERSION);
-            FURI_LOG_I(TAG, "Settings upgraded to 0x0E");
+            FURI_LOG_I(TAG, "Settings upgraded to 0x0F");
         }
     }
     if(!ok) {
@@ -919,6 +939,7 @@ void notification_apply_ui_color(NotificationApp* app) {
     /* The gradient overrides the flat background when enabled, so keep it in
      * sync with every color change. */
     notification_apply_ui_gradient(app);
+    furi_hal_display_set_rb_swap(app->settings.panel_swap_rb);
 
     /* Push static colors immediately; defer animated ones to the timer.
      * The custom index pulls its color from settings.ui_custom_color (0x00RRGGBB)
@@ -989,6 +1010,7 @@ static NotificationApp* notification_app_alloc(void) {
     app->settings.ui_bg_horizontal = false;
     app->settings.display_sleep_delay_ms = NOTIFICATION_IDLE_SLEEP_DELAY_MS;
     app->settings.led_ring_enabled = true;
+    app->settings.panel_swap_rb = false;
     for(uint8_t i = 0; i < FURI_HAL_DISPLAY_GRADIENT_MAX_STOPS; i++) {
         app->settings.ui_bg_stop_index[i] = (uint8_t)(i + 1); /* spread across the palette */
         app->settings.ui_bg_stop_custom[i] = UI_CUSTOM_DEFAULT_RGB;

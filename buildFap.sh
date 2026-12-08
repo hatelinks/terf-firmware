@@ -92,25 +92,45 @@ if ! python3 -c '' >/dev/null 2>&1; then
 fi
 
 # ── Parse application.fam ───────────────────────────────────────────
+# An application.fam may hold several App() blocks that build the same
+# sources with different defines (e.g. one Wolf3D build per data set).
+# FAP_APPID picks one; without it the first block is used.
+FAM_FILE="$APP_DIR/application.fam"
+if [ -n "$FAP_APPID" ] && [ -f "$APP_DIR/application.fam" ]; then
+    FAM_FILE=$(mktemp)
+    trap 'rm -f "$FAM_FILE"' EXIT
+    python3 - "$APP_DIR/application.fam" "$FAP_APPID" > "$FAM_FILE" <<'PY'
+import re, sys
+text = open(sys.argv[1], encoding="utf-8").read()
+for block in re.split(r"\n(?=App\()", text):
+    if re.search(r'appid="%s"' % re.escape(sys.argv[2]), block):
+        sys.stdout.write(block)
+        break
+else:
+    sys.exit("no App(appid=\"%s\") in %s" % (sys.argv[2], sys.argv[1]))
+PY
+    [ -s "$FAM_FILE" ] || { echo "ERROR: FAP_APPID=$FAP_APPID not found in $APP_DIR/application.fam" >&2; exit 1; }
+fi
+
 ENTRY_POINT="main"
 APP_NAME="App"
 APP_ICON=""
 APP_STACK=16384
 
-if [ -f "$APP_DIR/application.fam" ]; then
-    EP=$(grep 'entry_point=' "$APP_DIR/application.fam" | sed 's/.*entry_point="\([^"]*\)".*/\1/' | head -1)
+if [ -f "$FAM_FILE" ]; then
+    EP=$(grep 'entry_point=' "$FAM_FILE" | sed 's/.*entry_point="\([^"]*\)".*/\1/' | head -1)
     [ -n "$EP" ] && ENTRY_POINT="$EP"
-    NM=$(grep '^\s*name=' "$APP_DIR/application.fam" | sed 's/.*name="\([^"]*\)".*/\1/' | head -1)
+    NM=$(grep '^\s*name=' "$FAM_FILE" | sed 's/.*name="\([^"]*\)".*/\1/' | head -1)
     [ -n "$NM" ] && APP_NAME="$NM"
-    IC=$(grep 'fap_icon=' "$APP_DIR/application.fam" | sed 's/.*fap_icon="\([^"]*\)".*/\1/' | head -1)
+    IC=$(grep 'fap_icon=' "$FAM_FILE" | sed 's/.*fap_icon="\([^"]*\)".*/\1/' | head -1)
     [ -n "$IC" ] && APP_ICON="$APP_DIR/$IC"
-    SK=$(grep 'stack_size=' "$APP_DIR/application.fam" | sed 's/.*stack_size=\([0-9*  ]*\).*/\1/' | head -1)
+    SK=$(grep 'stack_size=' "$FAM_FILE" | sed 's/.*stack_size=\([0-9*  ]*\).*/\1/' | head -1)
     if [ -n "$SK" ]; then
         APP_STACK=$(python3 -c "print(max(int($SK), 16384))" 2>/dev/null || echo 16384)
     fi
 fi
 
-APP_ID=$(grep 'appid=' "$APP_DIR/application.fam" 2>/dev/null | sed 's/.*appid="\([^"]*\)".*/\1/' | head -1)
+APP_ID=$(grep 'appid=' "$FAM_FILE" 2>/dev/null | sed 's/.*appid="\([^"]*\)".*/\1/' | head -1)
 [ -z "$APP_ID" ] && APP_ID=$(basename "$APP_DIR")
 FAP_FILENAME="${APP_ID}.fap"
 
@@ -306,6 +326,8 @@ build_for_target() {
     fi
 
     local BUILD_DIR="$PROJECT_DIR/$FW_BUILD_DIR/fap/$(basename "$APP_DIR")"
+    # Variants of one app dir get their own object folder.
+    [ -n "$FAP_APPID" ] && BUILD_DIR="$PROJECT_DIR/$FW_BUILD_DIR/fap/$FAP_APPID"
     local OUTPUT_DIR="$PROJECT_DIR/$FW_BUILD_DIR/fap"
     local OUTPUT="$OUTPUT_DIR/$FAP_FILENAME"
     mkdir -p "$BUILD_DIR" "$OUTPUT_DIR"

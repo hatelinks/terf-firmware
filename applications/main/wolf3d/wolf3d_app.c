@@ -27,8 +27,18 @@
 
 #define TAG "Wolf3D"
 
+/* One source tree builds one FAP per data set (see application.fam): the
+ * engine picks its graphics and sound tables at compile time. All data
+ * sets share one folder, their file extensions differ. */
+#ifndef WOLF3D_EXT
+#define WOLF3D_EXT "WL1"
+#endif
+#ifndef WOLF3D_TITLE
+#define WOLF3D_TITLE "Wolf3D"
+#endif
+
 #define WOLF3D_DATA_DIR "/ext/apps_data/wolf3d"
-#define WOLF3D_VSWAP    WOLF3D_DATA_DIR "/VSWAP.WL1"
+#define WOLF3D_VSWAP    WOLF3D_DATA_DIR "/VSWAP." WOLF3D_EXT
 
 extern int wolf_main(int argc, char* argv[]); /* Wolf4SDL's main(), see SDL.h */
 
@@ -49,10 +59,10 @@ int32_t wolf3d_app(void* p) {
     if(!wolf3d_assets_present()) {
         DialogsApp* dialogs = furi_record_open(RECORD_DIALOGS);
         DialogMessage* msg = dialog_message_alloc();
-        dialog_message_set_header(msg, "Wolf3D", 64, 2, AlignCenter, AlignTop);
+        dialog_message_set_header(msg, WOLF3D_TITLE, 64, 2, AlignCenter, AlignTop);
         dialog_message_set_text(
             msg,
-            "Copy WL1 files to:\n/ext/apps_data/wolf3d/",
+            "Copy *." WOLF3D_EXT " files to:\n/ext/apps_data/wolf3d/",
             64, 32, AlignCenter, AlignCenter);
         dialog_message_set_buttons(msg, NULL, NULL, "OK");
         dialog_message_show(dialogs, msg);

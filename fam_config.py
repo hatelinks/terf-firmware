@@ -40,6 +40,9 @@ APPS = [
     "example_apps_assets",
     "example_number_input",
     "clock",
+    # Registers the alarm callback at boot; the Clock & Alarm settings app
+    # itself stays an SD app.
+    "clock_settings_start",
     "bad_usb",
     "subghz",
     "cli_subghz",

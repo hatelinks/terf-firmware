@@ -525,7 +525,11 @@ build_for_target() {
 
     # Link
     echo "  Linking ${#OBJECTS[@]} objects (entry=$ENTRY_POINT)"
-    "$LD" -r -T "$SCRIPT_DIR/tools/fap.ld" --entry="$ENTRY_POINT" -o "$BUILD_DIR/app.elf" "${OBJECTS[@]}"
+    # --force-group-allocation merges C++ COMDAT groups (inline functions,
+    # template instances) into the combined sections. Kept apart, their
+    # literal pools land in sections the loader places independently, and an
+    # L32R can end up out of range at load time ("MissingImports").
+    "$LD" -r --force-group-allocation -T "$SCRIPT_DIR/tools/fap.ld" --entry="$ENTRY_POINT" -o "$BUILD_DIR/app.elf" "${OBJECTS[@]}"
     local SECTIONS=$("$READELF" -S "$BUILD_DIR/app.elf" | grep -c '^\s*\[')
 
     # Manifest with icon

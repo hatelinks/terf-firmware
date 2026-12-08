@@ -89,3 +89,8 @@ bool power_is_otg_enabled(Power* power) {
     furi_check(power);
     return power->is_otg_requested;
 }
+
+bool power_is_charge_paused_by_heat(Power* power) {
+    furi_check(power);
+    return power->charge_hot;
+}

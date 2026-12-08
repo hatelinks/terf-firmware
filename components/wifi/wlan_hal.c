@@ -16,6 +16,7 @@
 #include <freertos/queue.h>
 #include <furi.h>
 #include <furi_hal_rtc.h>
+#include <furi_hal_region.h>
 #include <toolbox/saved_struct.h>
 #include <sys/time.h>
 #include <string.h>
@@ -616,8 +617,33 @@ static bool wlan_request_time_sync(bool force) {
     return true;
 }
 
+/* Transmit power in 0.25 dBm steps: Normal 15 dBm, Max asks for the PHY
+ * ceiling (the driver clamps to 20 dBm). */
+#define WLAN_TX_POWER_NORMAL 60
+#define WLAN_TX_POWER_MAX    84
+
+/* Country from the radio region, then the power the policy allows. Runs on
+ * every STA/AP start, so apps that start Wi-Fi themselves get it too. */
+static void wlan_apply_radio_policy(void) {
+    const char* country = furi_hal_region_wifi_country();
+    if(country) esp_wifi_set_country_code(country, true);
+    esp_wifi_set_max_tx_power(
+        furi_hal_region_tx_is_max(FuriHalRadioWifi) ? WLAN_TX_POWER_MAX : WLAN_TX_POWER_NORMAL);
+}
+
+static void wlan_radio_policy_changed(void* context) {
+    UNUSED(context);
+    int8_t power = 0;
+    /* Only while the driver runs; the next start applies it otherwise. */
+    if(esp_wifi_get_max_tx_power(&power) == ESP_OK) wlan_apply_radio_policy();
+}
+
 static void wlan_event_handler(void* arg, esp_event_base_t event_base, int32_t event_id, void* event_data) {
     UNUSED(arg);
+    if(event_base == WIFI_EVENT &&
+       (event_id == WIFI_EVENT_STA_START || event_id == WIFI_EVENT_AP_START)) {
+        wlan_apply_radio_policy();
+    }
     if(event_base == WIFI_EVENT && event_id == WIFI_EVENT_STA_DISCONNECTED) {
         const wifi_event_sta_disconnected_t* event = event_data;
         const uint8_t reason = event ? event->reason : 0;
@@ -699,6 +725,7 @@ static void wlan_worker_fn(void* arg) {
                     WIFI_EVENT, ESP_EVENT_ANY_ID, &wlan_event_handler, NULL);
                 esp_event_handler_register(
                     IP_EVENT, IP_EVENT_STA_GOT_IP, &wlan_event_handler, NULL);
+                furi_hal_region_tx_subscribe(wlan_radio_policy_changed, NULL);
                 s_event_handlers_registered = true;
             }
 
@@ -721,11 +748,7 @@ static void wlan_worker_fn(void* arg) {
                 ESP_LOGE(TAG, "wifi_start: %s", esp_err_to_name(err));
                 ok = false;
             } else {
-                /* Request the PHY's maximum TX power (84 = 21 dBm). The driver
-                 * clamps this to CONFIG_ESP_PHY_MAX_WIFI_TX_POWER (20 dBm, the
-                 * S3 ceiling). esp_wifi_start() already defaults to that ceiling,
-                 * so this only guarantees no path left TX power reduced. */
-                esp_wifi_set_max_tx_power(84);
+                wlan_apply_radio_policy();
             }
             break;
 

@@ -28,6 +28,7 @@ static const NotificationSequence alarm_classic = {
     &message_note_c4,
     &message_delay_250,
     &message_sound_off,
+    &message_display_backlight_on,
     NULL,
 };
 
@@ -51,6 +52,7 @@ static const NotificationSequence alarm_beeps = {
     &message_note_c6,
     &message_delay_100,
     &message_sound_off,
+    &message_display_backlight_on,
     NULL,
 };
 
@@ -68,6 +70,7 @@ static const NotificationSequence alarm_rising = {
     &message_note_c6,
     &message_delay_250,
     &message_sound_off,
+    &message_display_backlight_on,
     NULL,
 };
 

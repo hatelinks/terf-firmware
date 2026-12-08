@@ -11,7 +11,7 @@ App(
     fap_category="Games",
     cdefines=[
         # Shareware Wolfenstein 3D 1.4 (CARMACIZED + UPLOAD).
-        # VERSIONALREADYCHOSEN umgeht version.h-Hardcodes (GOODTIMES).
+        # VERSIONALREADYCHOSEN bypasses the version.h hardcodes (GOODTIMES).
         "VERSIONALREADYCHOSEN",
         "CARMACIZED",
         "UPLOAD",

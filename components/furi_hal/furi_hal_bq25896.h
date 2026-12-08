@@ -15,6 +15,9 @@ extern "C" {
 bool furi_hal_bq25896_init(void);
 bool furi_hal_bq25896_is_present(void);
 
+/** Stop continuous ADC conversion before deep sleep. init() turns it back on. */
+void furi_hal_bq25896_prepare_shutdown(void);
+
 bool furi_hal_bq25896_is_charging(void);
 bool furi_hal_bq25896_is_charging_done(void);
 

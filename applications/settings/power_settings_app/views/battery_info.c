@@ -3,6 +3,7 @@
 #include <gui/elements.h>
 #include <assets_icons.h>
 #include <locale/locale.h>
+#include <math.h>
 
 #define LOW_CHARGE_THRESHOLD         (10)
 #define HIGH_DRAIN_CURRENT_THRESHOLD (-200)
@@ -90,11 +91,70 @@ static void draw_battery(Canvas* canvas, BatteryInfoModel* data, int x, int y) {
     canvas_draw_str_aligned(canvas, 92, y + 27, AlignCenter, AlignCenter, value);
 }
 
+static void format_minutes(char* out, size_t size, uint32_t minutes) {
+    if(minutes >= UINT16_MAX) {
+        snprintf(out, size, "--");
+    } else {
+        snprintf(out, size, "%luh %02lum", minutes / 60, minutes % 60);
+    }
+}
+
+static void format_temperature(char* out, size_t size, float celsius) {
+    if(isnan(celsius)) {
+        snprintf(out, size, "--");
+    } else if(locale_get_measurement_unit() == LocaleMeasurementUnitsMetric) {
+        snprintf(out, size, "%ld C", (int32_t)celsius);
+    } else {
+        snprintf(out, size, "%ld F", (int32_t)locale_celsius_to_fahrenheit(celsius));
+    }
+}
+
+/* Second page: the gauge extras and chip state, one line each. */
+static void battery_info_draw_details(Canvas* canvas, BatteryInfoModel* model) {
+    char line[64];
+    char value[32];
+    int y = 10;
+    const int step = 10;
+
+    canvas_set_font(canvas, FontSecondary);
+
+    snprintf(line, sizeof(line), "Cycles: %lu", model->cycles);
+    canvas_draw_str(canvas, 2, y, line);
+    y += step;
+
+    const bool charging = model->gauge_current > 0.0f;
+    format_minutes(value, sizeof(value), charging ? model->time_to_full_min : model->time_to_empty_min);
+    snprintf(line, sizeof(line), "%s %s", charging ? "To full:" : "To empty:", value);
+    canvas_draw_str(canvas, 2, y, line);
+    y += step;
+
+    snprintf(line, sizeof(line), "Avg power: %ld mW", model->avg_power_mw);
+    canvas_draw_str(canvas, 2, y, line);
+    y += step;
+
+    format_temperature(value, sizeof(value), model->gauge_temperature);
+    snprintf(line, sizeof(line), "Battery: %s%s", value, model->overheat ? " HOT, paused" : "");
+    canvas_draw_str(canvas, 2, y, line);
+    y += step;
+
+    format_temperature(value, sizeof(value), model->chip_temperature);
+    snprintf(line, sizeof(line), "Chip: %s  CPU %lu MHz", value, model->cpu_mhz);
+    canvas_draw_str(canvas, 2, y, line);
+    y += step;
+
+    canvas_draw_str(canvas, 2, y + 2, "< > page");
+}
+
 static void battery_info_draw_callback(Canvas* canvas, void* context) {
     furi_assert(context);
     BatteryInfoModel* model = context;
 
     canvas_clear(canvas);
+    if(model->page) {
+        canvas_set_color(canvas, ColorBlack);
+        battery_info_draw_details(canvas, model);
+        return;
+    }
     canvas_set_color(canvas, ColorBlack);
     draw_battery(canvas, model, 0, 5);
 
@@ -127,12 +187,24 @@ static void battery_info_draw_callback(Canvas* canvas, void* context) {
     draw_stat(canvas, 104, 42, &I_Health_16x16, health);
 }
 
+static bool battery_info_input_callback(InputEvent* event, void* context) {
+    BatteryInfo* battery_info = context;
+    if(event->type != InputTypeShort) return false;
+    if(event->key != InputKeyLeft && event->key != InputKeyRight && event->key != InputKeyOk) {
+        return false;
+    }
+    with_view_model(
+        battery_info->view, BatteryInfoModel * model, { model->page = !model->page; }, true);
+    return true;
+}
+
 BatteryInfo* battery_info_alloc(void) {
     BatteryInfo* battery_info = malloc(sizeof(BatteryInfo));
     battery_info->view = view_alloc();
     view_set_context(battery_info->view, battery_info);
     view_allocate_model(battery_info->view, ViewModelTypeLocking, sizeof(BatteryInfoModel));
     view_set_draw_callback(battery_info->view, battery_info_draw_callback);
+    view_set_input_callback(battery_info->view, battery_info_input_callback);
 
     return battery_info;
 }
@@ -154,6 +226,10 @@ void battery_info_set_data(BatteryInfo* battery_info, BatteryInfoModel* data) {
     with_view_model(
         battery_info->view,
         BatteryInfoModel * model,
-        { memcpy(model, data, sizeof(BatteryInfoModel)); },
+        {
+            const uint8_t page = model->page;
+            memcpy(model, data, sizeof(BatteryInfoModel));
+            model->page = page;
+        },
         true);
 }

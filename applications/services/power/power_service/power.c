@@ -9,6 +9,8 @@
 
 #include <loader/loader.h>
 #include <dolphin/dolphin.h>
+#include <btshim.h>
+#include <wlan_hal.h>
 
 #define TAG "Power"
 
@@ -518,8 +520,58 @@ static void power_loader_callback(const void* message, void* context) {
     }
 }
 
+/* Battery saver: below this level on battery, Economy is forced, the ring
+ * goes dark and Wi-Fi/BLE are switched off. It lifts on charge or once the
+ * level is back above the exit threshold. */
+#define POWER_SAVER_ENTER_PERCENT 15
+#define POWER_SAVER_EXIT_PERCENT  20
+
+static void power_profile_apply(Power* power) {
+    const PowerProfile profile = power->saver_active ? PowerProfileEconomy :
+                                                       (PowerProfile)power->settings.profile;
+    const uint32_t mhz = power_profile_cpu_mhz(&power->settings, profile);
+    if(mhz == power->cpu_mhz_applied) return;
+    if(furi_hal_power_set_cpu_mhz(mhz)) {
+        power->cpu_mhz_applied = mhz;
+        FURI_LOG_I(TAG, "Profile %s: CPU %lu MHz", power_profile_name(profile), mhz);
+    }
+}
+
+static void power_saver_radios_off(void) {
+    if(wlan_hal_is_user_enabled()) wlan_hal_set_user_enabled(false);
+    Bt* bt = furi_record_open(RECORD_BT);
+    BtSettings bt_settings;
+    bt_get_settings(bt, &bt_settings);
+    if(bt_settings.enabled) bt_set_enabled(bt, false);
+    furi_record_close(RECORD_BT);
+}
+
+static void power_saver_check(Power* power) {
+    if(!power->info.gauge_is_ok || !power->info.charge) return;
+    const bool on_usb = power->info.is_charging || power->info.voltage_vbus >= 4.5f;
+
+    if(!power->saver_active) {
+        if(on_usb || power->info.charge > POWER_SAVER_ENTER_PERCENT) return;
+        power->saver_active = true;
+        FURI_LOG_W(TAG, "Battery saver on at %u%%", power->info.charge);
+        furi_hal_light_policy_set_saver(true);
+        power_saver_radios_off();
+        power_profile_apply(power);
+        NotificationApp* notification = furi_record_open(RECORD_NOTIFICATION);
+        notification_message(notification, &sequence_error);
+        furi_record_close(RECORD_NOTIFICATION);
+    } else if(on_usb || power->info.charge >= POWER_SAVER_EXIT_PERCENT) {
+        power->saver_active = false;
+        FURI_LOG_I(TAG, "Battery saver off");
+        furi_hal_light_policy_set_saver(false);
+        power_profile_apply(power);
+    }
+}
+
 // apply power settings
 static void power_settings_apply(Power* power) {
+    power_profile_apply(power);
+
     //apply auto_poweroff settings
     if(power->settings.auto_poweroff_delay_ms && !power->app_running) {
         power_auto_poweroff_arm(power);
@@ -621,6 +673,29 @@ static void power_charge_supress(Power* power) {
     }
 }
 
+/* Charging pauses above this battery temperature and resumes below the
+ * lower one. The gauge reading is used: the charger's NTC input is tied to
+ * fixed resistors on this board. */
+#define POWER_CHARGE_HOT_C    45.0f
+#define POWER_CHARGE_RESUME_C 40.0f
+
+static void power_charge_heat_guard(Power* power) {
+    if(!power->info.gauge_is_ok) return;
+    const bool on_usb = power->info.voltage_vbus >= 4.5f;
+    const float t = power->info.temperature_gauge;
+    if(!power->charge_hot) {
+        if(on_usb && t >= POWER_CHARGE_HOT_C) {
+            power->charge_hot = true;
+            furi_hal_power_suppress_charge_enter();
+            FURI_LOG_W(TAG, "Battery %.1f C: charging paused", (double)t);
+        }
+    } else if(!on_usb || t <= POWER_CHARGE_RESUME_C) {
+        power->charge_hot = false;
+        furi_hal_power_suppress_charge_exit();
+        FURI_LOG_I(TAG, "Battery %.1f C: charging resumed", (double)t);
+    }
+}
+
 static void power_tick_callback(void* context) {
     furi_assert(context);
     Power* power = context;
@@ -635,6 +710,10 @@ static void power_tick_callback(void* context) {
     power_check_battery_level_change(power);
     // charge supress arm/disarm
     power_charge_supress(power);
+    // pause charging while the battery is too warm
+    power_charge_heat_guard(power);
+    // low battery: Economy, ring off, radios off
+    power_saver_check(power);
     // Update battery view port
     if(need_refresh) {
         view_port_update(power->battery_view_port);
@@ -749,7 +828,12 @@ int32_t power_srv(void* p) {
     Power* power = power_alloc();
 
     // power service settings initialization
+    power->settings = (PowerSettings){.profile = PowerProfileBalanced, .manual_cpu_mhz_div = 16};
+    power->saver_active = false;
+    power->charge_hot = false;
+    power->cpu_mhz_applied = furi_hal_power_get_cpu_mhz();
     power_init_settings(power);
+    power_profile_apply(power);
 
     power_update_info(power);
 

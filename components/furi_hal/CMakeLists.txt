@@ -9,6 +9,7 @@ set(FURI_HAL_SRCS
     "furi_hal_cortex.c"
     "furi_hal_memory.c"
     "furi_hal_rtc.c"
+    "furi_hal_rtc_alarm.c"
     "furi_hal_power.c"
     "furi_hal_debug.c"
     "furi_hal_interrupt.c"
@@ -49,7 +50,7 @@ set(FURI_HAL_REQUIRES
     furi perf_probe toolbox input driver esp_lcd fatfs sdmmc datetime
     ble_hid ble_serial ble_profile furi_ble flipper_protobuf
     nimble_glue bt
-    esp_adc esp_driver_rmt esp_driver_i2s nvs_flash
+    esp_adc esp_pm esp_driver_tsens esp_driver_rmt esp_driver_i2s nvs_flash
     app_update esp_partition esp_hw_support esp_security efuse mbedtls esp_app_format
 )
 

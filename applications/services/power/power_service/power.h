@@ -122,6 +122,9 @@ void power_enable_otg(Power* power, bool enable);
  */
 bool power_is_otg_enabled(Power* power);
 
+/** True while charging is paused because the battery is too warm. */
+bool power_is_charge_paused_by_heat(Power* power);
+
 #ifdef __cplusplus
 }
 #endif

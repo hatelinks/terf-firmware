@@ -43,6 +43,9 @@ struct Power {
     FuriPubSub* input_events_pubsub;
     FuriPubSubSubscription* input_events_subscription;
     bool charge_is_supressed;
+    bool saver_active;
+    bool charge_hot;
+    uint32_t cpu_mhz_applied;
 };
 
 typedef enum {

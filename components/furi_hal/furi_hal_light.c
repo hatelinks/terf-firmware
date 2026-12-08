@@ -47,6 +47,7 @@ static const volatile bool* policy_ring_enabled = NULL;
 static const volatile float* policy_ring_brightness = NULL;
 static const volatile float* policy_backlight = NULL;
 static const volatile float* policy_night_shift = NULL;
+static volatile bool policy_saver = false;
 
 static inline float policy_clamp01(float v) {
     if(!(v > 0.0f)) return 0.0f;
@@ -64,6 +65,13 @@ void furi_hal_light_policy_bind(
     policy_night_shift = backlight_night_shift;
 }
 
+void furi_hal_light_policy_set_saver(bool enabled) {
+    policy_saver = enabled;
+#ifdef BOARD_PIN_WS2812_DATA
+    if(enabled) furi_hal_light_set_rgb_all_system(0, 0, 0);
+#endif
+}
+
 uint8_t furi_hal_light_policy_backlight_max(void) {
     float v = policy_backlight ? policy_clamp01(*policy_backlight) : 1.0f;
     if(policy_night_shift) v *= policy_clamp01(*policy_night_shift);
@@ -73,6 +81,7 @@ uint8_t furi_hal_light_policy_backlight_max(void) {
 /* Ring gain in Q8 for app writes: 0 when the ring is switched off, else the
  * brightness setting with the same cubic curve the ambient light uses. */
 static uint16_t furi_hal_light_policy_ring_q8(void) {
+    if(policy_saver) return 0;
     if(policy_ring_enabled && !*policy_ring_enabled) return 0;
     if(!policy_ring_brightness) return 256;
     const float k = policy_clamp01(*policy_ring_brightness);
@@ -242,6 +251,7 @@ void furi_hal_light_sequence(const char* sequence) {
 
 #ifdef BOARD_PIN_WS2812_DATA
 void furi_hal_light_set_rgb_all_system(uint8_t r, uint8_t g, uint8_t b) {
+    if(policy_saver) r = g = b = 0;
     led_r = r; led_g = g; led_b = b;
     if(!led_strip) return;
     for(uint16_t i = 0; i < BOARD_WS2812_LED_COUNT; i++) {
@@ -252,6 +262,7 @@ void furi_hal_light_set_rgb_all_system(uint8_t r, uint8_t g, uint8_t b) {
 
 void furi_hal_light_set_pixel_system(uint16_t idx, uint8_t r, uint8_t g, uint8_t b) {
     if(!led_strip || idx >= BOARD_WS2812_LED_COUNT) return;
+    if(policy_saver) r = g = b = 0;
     led_strip_set_pixel(led_strip, idx, r, g, b);
 }
 

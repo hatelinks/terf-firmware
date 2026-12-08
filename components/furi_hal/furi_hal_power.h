@@ -27,6 +27,24 @@ void furi_hal_power_sleep(void);
 
 uint8_t furi_hal_power_get_pct(void);
 uint8_t furi_hal_power_get_bat_health_pct(void);
+
+/** Fix the CPU clock: 80, 160 or 240 MHz. Peripheral clocks do not change.
+ * @return true if the clock was applied
+ */
+bool furi_hal_power_set_cpu_mhz(uint32_t mhz);
+
+/** ESP32-S3 die temperature in C, NAN if the sensor is unavailable. */
+float furi_hal_power_get_chip_temperature(void);
+
+/** Gauge extras: charge cycles, minutes to empty / to full (UINT16_MAX when
+ * not applicable) and average power in mW (negative while discharging). */
+uint32_t furi_hal_power_get_battery_cycles(void);
+uint32_t furi_hal_power_get_time_to_empty_min(void);
+uint32_t furi_hal_power_get_time_to_full_min(void);
+int32_t furi_hal_power_get_avg_power_mw(void);
+
+/** Current CPU clock in MHz. */
+uint32_t furi_hal_power_get_cpu_mhz(void);
 bool furi_hal_power_is_charging(void);
 bool furi_hal_power_is_charging_done(void);
 

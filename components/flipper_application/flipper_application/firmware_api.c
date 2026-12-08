@@ -708,6 +708,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x5facfa95, .address = (uint32_t)hotspot_arcade_service_reset_scores }, /* hotspot_arcade_service_reset_scores */
     { .hash = 0x609d84a3, .address = (uint32_t)storage_file_alloc }, /* storage_file_alloc */
     { .hash = 0x60c1c2ee, .address = (uint32_t)storage_file_close }, /* storage_file_close */
+    { .hash = 0x60c3751a, .address = (uint32_t)furi_hal_rtc_set_alarm_callback }, /* furi_hal_rtc_set_alarm_callback */
     { .hash = 0x611d38e0, .address = (uint32_t)text_input_set_minimum_length }, /* text_input_set_minimum_length */
     { .hash = 0x613f9d29, .address = (uint32_t)subghz_protocol_blocks_reverse_key }, /* subghz_protocol_blocks_reverse_key */
     { .hash = 0x622edde3, .address = (uint32_t)storage_file_write }, /* storage_file_write */
@@ -780,6 +781,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0x70f566a4, .address = (uint32_t)args_read_int_and_trim }, /* args_read_int_and_trim */
     { .hash = 0x719b2466, .address = (uint32_t)infrared_get_protocol_address_length }, /* infrared_get_protocol_address_length */
     { .hash = 0x71c6b41f, .address = (uint32_t)esp_wifi_scan_get_ap_records }, /* esp_wifi_scan_get_ap_records */
+    { .hash = 0x73010082, .address = (uint32_t)furi_hal_rtc_get_alarm }, /* furi_hal_rtc_get_alarm */
     { .hash = 0x733df8e9, .address = (uint32_t)furi_hal_rtc_get_timestamp }, /* furi_hal_rtc_get_timestamp */
     { .hash = 0x7397093e, .address = (uint32_t)&message_sound_alarm }, /* message_sound_alarm */
     { .hash = 0x73b3d3aa, .address = (uint32_t)view_port_input_callback_set }, /* view_port_input_callback_set */
@@ -1315,6 +1317,7 @@ static const struct sym_entry firmware_api_table[] = {
     { .hash = 0xe7ff9239, .address = (uint32_t)mbedtls_des3_set2key_enc }, /* mbedtls_des3_set2key_enc */
     { .hash = 0xe860249c, .address = (uint32_t)elements_bold_rounded_frame }, /* elements_bold_rounded_frame */
     { .hash = 0xe88d2352, .address = (uint32_t)bt_profile_restore_default }, /* bt_profile_restore_default */
+    { .hash = 0xe8d64c8e, .address = (uint32_t)furi_hal_rtc_set_alarm }, /* furi_hal_rtc_set_alarm */
     { .hash = 0xe8e00f45, .address = (uint32_t)iso14443_4b_poller_send_block }, /* iso14443_4b_poller_send_block */
     { .hash = 0xe92d74d6, .address = (uint32_t)mbedtls_des3_crypt_cbc }, /* mbedtls_des3_crypt_cbc */
     { .hash = 0xe941a557, .address = (uint32_t)icon_animation_alloc }, /* icon_animation_alloc */

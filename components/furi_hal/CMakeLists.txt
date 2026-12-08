@@ -9,6 +9,7 @@ set(FURI_HAL_SRCS
     "furi_hal_cortex.c"
     "furi_hal_memory.c"
     "furi_hal_rtc.c"
+    "furi_hal_rtc_alarm.c"
     "furi_hal_power.c"
     "furi_hal_debug.c"
     "furi_hal_interrupt.c"

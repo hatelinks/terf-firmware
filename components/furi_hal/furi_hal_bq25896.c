@@ -246,3 +246,12 @@ bool furi_hal_bq25896_is_otg_enabled(void) {
     bq25896_read_reg(REG03, &reg03);
     return (reg03 & 0x20) != 0;
 }
+
+void furi_hal_bq25896_prepare_shutdown(void) {
+    if(!furi_hal_bq25896_is_present()) return;
+    /* Stop the 1 s continuous ADC so it does not run while the device is off. */
+    uint8_t reg02 = 0;
+    if(!bq25896_read_reg(REG02, &reg02)) return;
+    reg02 &= (uint8_t)~0xC0;
+    bq25896_write_reg(REG02, reg02);
+}

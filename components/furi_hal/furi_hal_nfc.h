@@ -104,6 +104,13 @@ typedef enum {
  */
 FuriHalNfcError furi_hal_nfc_init(void);
 
+/** Put the reader into soft power-down before the device powers off.
+ *
+ * Turns the RF field off and sends PowerDown with I2C as the wake source.
+ * Safe to call when the reader is absent.
+ */
+void furi_hal_nfc_power_down(void);
+
 /**
  * @brief Switch the NFC HAL between the onboard PN532 and an external one
  * wired to the board's Qwiic connector (GPIO 43 SDA / 44 SCL). Re-runs the

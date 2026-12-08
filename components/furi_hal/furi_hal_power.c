@@ -3,6 +3,7 @@
 #include "furi_hal_bq25896.h"
 #include "furi_hal_display.h"
 #include "furi_hal_rtc.h"
+#include "furi_hal_nfc.h"
 #include "boards/board.h"
 
 #include <math.h>
@@ -492,6 +493,10 @@ void furi_hal_power_shutdown(void) {
     furi_hal_display_set_backlight(0);
 #endif
     furi_hal_display_sleep();
+
+    /* Peripherals that stay on the battery rail while the device is off. */
+    furi_hal_nfc_power_down();
+    furi_hal_bq25896_prepare_shutdown();
 
     /* Power down peripherals (CC1101 + WS2812) */
 #ifdef BOARD_PIN_PWR_EN

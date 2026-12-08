@@ -713,6 +713,23 @@ FuriHalNfcError furi_hal_nfc_low_power_mode_start(void) {
     return FuriHalNfcErrorNone;
 }
 
+void furi_hal_nfc_power_down(void) {
+    if(!nfc_hal_ready) return;
+    if(nfc_mutex && furi_mutex_acquire(nfc_mutex, 500) != FuriStatusOk) return;
+    pn532_abort_command();
+    uint8_t field_off[] = {PN532_CMD_RFCONFIGURATION, PN532_RFCFG_FIELD, 0x00};
+    pn532_send_command(field_off, sizeof(field_off), NULL, NULL, 200);
+    /* Soft power-down, wake source I2C: the next boot handshake wakes it. */
+    uint8_t pd[] = {PN532_CMD_POWERDOWN, 0x80};
+    uint8_t resp[8];
+    size_t resp_len = sizeof(resp);
+    if(pn532_send_command(pd, sizeof(pd), resp, &resp_len, 200) != FuriHalNfcErrorNone) {
+        FURI_LOG_W(TAG, "PN532 power-down failed");
+    }
+    pn532_target_number = 0;
+    if(nfc_mutex) furi_mutex_release(nfc_mutex);
+}
+
 FuriHalNfcError furi_hal_nfc_low_power_mode_stop(void) {
     if(!nfc_hal_ready) return FuriHalNfcErrorNone;
     /* Wake up: SAM config ensures normal mode */

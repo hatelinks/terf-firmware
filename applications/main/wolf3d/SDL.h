@@ -1,19 +1,19 @@
-/* SDL.h — Mini-Shim für den Wolf3D-Port auf ESP32 / T-Embed.
+/* SDL.h — mini shim for the Wolf3D port on ESP32 / T-Embed.
  *
- * Wolf4SDL bezieht alles aus `<SDL.h>` (Surface, Palette, Renderer, Mutex,
- * Audio, Events, Joystick, Timer). Wir liefern hier nur das, was Wolf4SDL
- * tatsächlich verwendet — alles andere ist Stub oder fehlt.
+ * Wolf4SDL takes everything from `<SDL.h>` (surface, palette, renderer, mutex,
+ * audio, events, joystick, timer). We provide only what Wolf4SDL
+ * actually uses; everything else is a stub or missing.
  *
- * Pipeline-Modell:
- *   Game zeichnet auf SDL_Surface->pixels (8-bit indexed).
- *   SDL_BlitSurface / SDL_FillRect arbeiten in Software auf den 8-bit-Bytes.
- *   Am Frame-Ende ruft Wolf4SDL SDL_UpdateTexture + SDL_RenderCopy +
- *   SDL_RenderPresent — letzteres triggert unsere echte Pipeline
- *   (8-bit + Palette → RGB565 stripes → ST7789 panel).
+ * Pipeline model:
+ *   The game draws to SDL_Surface->pixels (8-bit indexed).
+ *   SDL_BlitSurface / SDL_FillRect work in software on the 8-bit bytes.
+ *   At frame end Wolf4SDL calls SDL_UpdateTexture + SDL_RenderCopy +
+ *   SDL_RenderPresent; the latter triggers our real pipeline
+ *   (8-bit + palette -> RGB565 stripes -> ST7789 panel).
  *
- * Trick: `#define main wolf_main` lässt Wolf4SDLs `int main(...)` aus
- * wl_main.cpp zur normalen Funktion `wolf_main` werden, aufrufbar aus
- * wolf3d_app.c. Identisches Pattern wie SDL2-`#define main SDL_main`.
+ * Trick: `#define main wolf_main` turns Wolf4SDL's `int main(...)` in
+ * wl_main.cpp into a plain function `wolf_main`, callable from
+ * wolf3d_app.c. Same pattern as SDL2's `#define main SDL_main`.
  */
 
 #ifndef WOLF3D_SDL_SHIM_H
@@ -26,9 +26,9 @@ extern "C" {
 #include <stdint.h>
 #include <stddef.h>
 
-/* ESP-IDFs newlib + libstdc++ kombinieren <math.h> in C++-Mode unsauber:
- * <cmath> ist defekt, und <math.h>-Funktionen sind im global scope nicht
- * verlinkt. Wir deklarieren die von Wolf4SDL gebrauchten direkt. */
+/* ESP-IDF's newlib + libstdc++ combine <math.h> badly in C++ mode:
+ * <cmath> is broken and <math.h> functions are not linked in the global
+ * scope. We declare the ones Wolf4SDL needs directly. */
 double atan(double);
 double atan2(double, double);
 float  atan2f(float, float);
@@ -40,7 +40,7 @@ double ceil(double);
 double floor(double);
 double fabs(double);
 
-/* SDL1-Style Typen (Wolf4SDL benutzt sie noch). */
+/* SDL1-style types (Wolf4SDL still uses them). */
 typedef uint8_t  Uint8;
 typedef int8_t   Sint8;
 typedef uint16_t Uint16;
@@ -48,9 +48,9 @@ typedef int16_t  Sint16;
 typedef uint32_t Uint32;
 typedef int32_t  Sint32;
 
-/* Wolf4SDLs `int main(int, char**)` wird zu `wolf_main` umbenannt. Vorab
- * als extern "C" deklariert, damit wl_main.cpps Definition C-linkage erbt
- * und nicht C++-mangled ausgegeben wird. */
+/* Wolf4SDL's `int main(int, char**)` is renamed to `wolf_main`. Declared
+ * extern "C" up front so the definition in wl_main.cpp inherits C linkage
+ * and is not emitted C++-mangled. */
 #ifdef __cplusplus
 extern "C" int wolf_main(int argc, char* argv[]);
 #endif
@@ -139,7 +139,7 @@ typedef struct SDL_AudioCVT {
     int       filter_index;
 } SDL_AudioCVT;
 
-/* ---- Joystick (Stubs — kein Joystick auf T-Embed) ---- */
+/* ---- Joystick (stubs, no joystick on T-Embed) ---- */
 typedef struct SDL_Joystick SDL_Joystick;
 #define SDL_HAT_UP      0x01
 #define SDL_HAT_RIGHT   0x02
@@ -159,9 +159,9 @@ typedef struct SDL_Keysym {
 #define SDL_SCANCODE_RETURN     40
 #define SDL_SCANCODE_KP_ENTER   88
 
-/* ---- SDLK_* Keycodes (SDL2-Pattern) ----
- * Wolf4SDL nutzt diese in id_in.h als sc_*-Defines (Tastatur-Mapping).
- * Reguläre Keys sind ASCII; Spezialkeys haben Bit 30 gesetzt + SDL2-Scancode. */
+/* ---- SDLK_* keycodes (SDL2 pattern) ----
+ * Wolf4SDL uses these in id_in.h as sc_* defines (keyboard mapping).
+ * Regular keys are ASCII; special keys have bit 30 set + SDL2 scancode. */
 #define SDLK_SCANCODE_MASK         (1<<30)
 #define SDL_SCANCODE_TO_KEYCODE(X) ((X) | SDLK_SCANCODE_MASK)
 
@@ -243,7 +243,7 @@ typedef struct SDL_Keysym {
 #define SDLK_RALT       SDL_SCANCODE_TO_KEYCODE(230)
 
 #define SDLK_CAPSLOCK   SDL_SCANCODE_TO_KEYCODE(57)
-/* SDL1-Aliase, Wolf4SDL benutzt sie noch in id_in.h */
+/* SDL1 aliases, Wolf4SDL still uses them in id_in.h */
 #define SDLK_SCROLLOCK  SDL_SCANCODE_TO_KEYCODE(71)
 #define SDLK_PRINT      SDL_SCANCODE_TO_KEYCODE(70)
 #define SDLK_PRINTSCREEN SDLK_PRINT
@@ -334,8 +334,8 @@ typedef struct SDL_Keysym {
 #define AUDIO_S16SYS    AUDIO_S16LSB
 #define AUDIO_U16SYS    AUDIO_U16LSB
 
-/* SDL Event types — wir liefern KEYDOWN/KEYUP/QUIT, alles andere wird
- * nicht erzeugt und ignoriert. */
+/* SDL event types: we emit KEYDOWN/KEYUP/QUIT; everything else is
+ * never emitted and is ignored. */
 #define SDL_QUIT                0x100
 #define SDL_KEYDOWN             0x300
 #define SDL_KEYUP               0x301
@@ -446,8 +446,8 @@ void           SDL_RenderPresent(SDL_Renderer* r);
 int            SDL_UpdateTexture(SDL_Texture* t, const SDL_Rect* rect,
                                  const void* pixels, int pitch);
 
-/* Wolf4SDL übergibt `unsigned int*` (kein uint32_t*); auf ESP32-S3-newlib
- * ist uint32_t = `unsigned long`, also nicht typkompatibel. */
+/* Wolf4SDL passes `unsigned int*` (not uint32_t*); on ESP32-S3 newlib
+ * uint32_t is `unsigned long`, so the types are not compatible. */
 int            SDL_PixelFormatEnumToMasks(uint32_t fmt, int* bpp,
                                           unsigned int* rm, unsigned int* gm,
                                           unsigned int* bm, unsigned int* am);
@@ -499,15 +499,15 @@ void            SDL_JoystickUpdate(void);
 }
 #endif
 
-/* ---- POSIX-IO Redirect ----
- * Wolf4SDL nutzt open/read/write/lseek/close/stat/unlink/mkdir direkt.
- * Auf dem ESP32 hängt SD an Furi-Storage, nicht an newlib-VFS. Diese
- * Macros leiten alle Aufrufe in den Wolf4SDL-Sourcen auf wolf_*-Wrapper
- * um (Implementation in wolf3d_storage.cpp).
+/* ---- POSIX IO redirect ----
+ * Wolf4SDL calls open/read/write/lseek/close/stat/unlink/mkdir directly.
+ * On ESP32 the SD card sits behind Furi storage, not newlib VFS. These
+ * macros redirect every call in the Wolf4SDL sources to wolf_* wrappers
+ * (implemented in wolf3d_storage.cpp).
  *
- * SDL.h wird in wl_def.h *nach* <fcntl.h>/<sys/stat.h> included, daher
- * werden die System-Deklarationen nicht durch das Macro umbenannt — nur
- * die Aufrufstellen in den Wolf-Files. */
+ * wl_def.h includes SDL.h *after* <fcntl.h>/<sys/stat.h>, so the
+ * system declarations are not renamed by the macro, only the call
+ * sites in the Wolf files. */
 
 #ifdef __cplusplus
 extern "C" {
@@ -534,9 +534,9 @@ int       wolf_feof(WolfFile* f);
 }
 #endif
 
-/* Function-like macros: greifen nur bei `stat(p,sb)`-Aufrufen, nicht bei
- * `struct stat statbuf` (da kein `(`). Das vermeidet Konflikte mit der
- * struct-Definition aus <sys/stat.h>. */
+/* Function-like macros only match `stat(p,sb)` calls, not
+ * `struct stat statbuf` (no `(`). This avoids clashing with the
+ * struct definition from <sys/stat.h>. */
 #define open(...)        wolf_open(__VA_ARGS__)
 #define close(fd)        wolf_close(fd)
 #define read(fd, b, n)   wolf_read((fd), (b), (n))
@@ -547,10 +547,10 @@ int       wolf_feof(WolfFile* f);
 #define mkdir(p, m)      wolf_mkdir((p), (m))
 #define _mkdir(p)        wolf_mkdir((p), 0755)
 
-/* stdio-Redirect-Macros stehen am Ende von wl_def.h (nach <stdio.h>),
- * weil sie sonst in den Newlib-stdio.h-Deklarationen kollidieren würden. */
-/* getenv → wolf_getenv: wir definieren ein Inline-Wrapper statt Macro,
- * weil ein function-like macro mit stdlib.hs `char *getenv(const char*)`
- * Deklaration kollidiert. */
+/* The stdio redirect macros live at the end of wl_def.h (after <stdio.h>),
+ * because they would otherwise clash with the newlib stdio.h declarations. */
+/* getenv -> wolf_getenv: we define an inline wrapper instead of a macro,
+ * because a function-like macro clashes with stdlib.h's
+ * `char *getenv(const char*)` declaration. */
 
 #endif /* WOLF3D_SDL_SHIM_H */

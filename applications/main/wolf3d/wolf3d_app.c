@@ -1,10 +1,10 @@
-/* Wolf3D — Flipper-Frontend
+/* Wolf3D — Flipper frontend
  *
- * Liefert Lifecycle (Records, Display-Takeover, Input-PubSub, Asset-Check),
- * ruft dann die Wolf4SDL-Entry-Point-Routine `wolf_main()` (umbenannt von
- * `main()` per `#define main wolf_main` in SDL.h).
+ * Provides the lifecycle (records, display takeover, input pubsub, asset
+ * check), then calls the Wolf4SDL entry point `wolf_main()` (renamed from
+ * `main()` via `#define main wolf_main` in SDL.h).
  *
- * Pattern weitestgehend von applications/main/doom/doom_app.c kopiert.
+ * The pattern is largely copied from applications/main/doom/doom_app.c.
  */
 
 #include <furi.h>
@@ -64,17 +64,17 @@ int32_t wolf3d_app(void* p) {
         return 0;
     }
 
-    /* Display-Takeover & Input-Wiring an die Glue-Schicht delegieren. */
+    /* Delegate display takeover and input wiring to the glue layer. */
     wolf3d_glue_setup(gui, input_events);
 
-    /* Boot-Splash so der Bildschirm während Asset-Lade nicht schwarz ist. */
+    /* Boot splash so the screen is not black while assets load. */
     wolf3d_glue_show_splash();
 
     /* Speaker-HAL freigeben — Wolf3D will I2S_NUM_0 selbst. (TODO Stage 3) */
     furi_hal_speaker_deinit();
 
-    /* BT-Teardown — gibt ~80 KB DRAM frei. Irreversibel; weil wir am Ende
-     * via esp_restart() reboot, ist das OK. (Pattern aus Doom-Port.) */
+    /* BT teardown frees ~80 KB of DRAM. Irreversible; fine because we
+     * reboot via esp_restart() at the end. (Pattern from the Doom port.) */
     FURI_LOG_I(TAG, "Free DRAM pre-BT: %zu", heap_caps_get_free_size(MALLOC_CAP_INTERNAL));
     Bt* bt = furi_record_open(RECORD_BT);
     bt_stop_stack(bt);
@@ -86,10 +86,10 @@ int32_t wolf3d_app(void* p) {
                heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
                heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
 
-    /* Wolf4SDL-Entry. CheckParameters / CheckForEpisodes / InitGame / DemoLoop.
-     * Beim Verlassen der DemoLoop ruft Wolf4SDL `Quit()` → unser longjmp()
-     * holt uns zurück (siehe wolf3d_glue.cpp::Quit). */
-    /* --res 320 200 → scaleFactor=1, screenBuffer wird 320×200 (statt 640×400). */
+    /* Wolf4SDL entry. CheckParameters / CheckForEpisodes / InitGame / DemoLoop.
+     * When DemoLoop exits, Wolf4SDL calls `Quit()` and our longjmp()
+     * brings us back (see wolf3d_glue.cpp::Quit). */
+    /* --res 320 200 -> scaleFactor=1, screenBuffer becomes 320x200 (instead of 640x400). */
     char arg0[] = "wolf3d";
     char arg1[] = "--res";
     char arg2[] = "320";
@@ -98,7 +98,7 @@ int32_t wolf3d_app(void* p) {
     if(wolf3d_glue_set_quit_jmp() == 0) {
         wolf_main(4, argv);
     }
-    /* hier nach `Quit()` */
+    /* here after `Quit()` */
 
     wolf3d_glue_teardown();
 

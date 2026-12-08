@@ -1,12 +1,12 @@
-/* wolf3d_keymap.h — Drop-in-Replacement für std::unordered_map.
+/* wolf3d_keymap.h — drop-in replacement for std::unordered_map.
  *
- * Wolf4SDL benutzt std::unordered_map nur für zwei kleine Lookup-Tables
- * (Keyboard-Status und ScanNames). Eine eigene Linear-Search-Map mit
- * fester Kapazität reicht funktional und vermeidet libstdc++-Linkage,
- * was in einer FAP-Welt 5 unauflösbare STL-Symbole eliminiert
+ * Wolf4SDL uses std::unordered_map only for two small lookup tables
+ * (keyboard state and ScanNames). A fixed-capacity linear-search map
+ * is enough and avoids libstdc++ linkage, which in a FAP removes
+ * 5 unresolvable STL symbols
  * (operator new/delete, __throw_bad_alloc, _Prime_rehash_policy).
  *
- * API kompatibel zu dem Subset, das Wolf4SDL nutzt:
+ * API-compatible with the subset Wolf4SDL uses:
  *   m[k] = v;          // insert / overwrite
  *   v = m[k];          // lookup (insert with V{} if missing)
  *   m.clear();

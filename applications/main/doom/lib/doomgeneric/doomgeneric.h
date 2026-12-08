@@ -4,9 +4,9 @@
 #include <stdlib.h>
 #include <stdint.h>
 
-/* Hardgekodet auf Doom-Original 320x200 für den ESP32-Port. Vorher kamen
- * die Defines via application.fam-cdefines, aber buildFap.sh wertet diese
- * (noch) nicht aus → Default 640x400 schlug bis ins Rendering durch. */
+/* Hardcoded to Doom's original 320x200 for the ESP32 port. The defines
+ * used to come from application.fam cdefines, but buildFap.sh does not
+ * evaluate them (yet), so the 640x400 default leaked into rendering. */
 #ifndef DOOMGENERIC_RESX
 #define DOOMGENERIC_RESX 320
 #endif  // DOOMGENERIC_RESX

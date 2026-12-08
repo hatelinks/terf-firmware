@@ -1,6 +1,6 @@
-/* wolf3d_i2s.cpp — I2S_NUM_0 owner für den Wolf3D-Port. Direkt aus
- * applications/main/doom/lib/doomgeneric/doom_i2s.c portiert (240 frames
- * pro chunk, dma_desc_num=6 → ~65 ms Puffer). */
+/* wolf3d_i2s.cpp — I2S_NUM_0 owner for the Wolf3D port. Ported directly
+ * from applications/main/doom/lib/doomgeneric/doom_i2s.c (240 frames
+ * per chunk, dma_desc_num=6 -> ~65 ms buffer). */
 
 #include "wolf3d_i2s.h"
 
@@ -58,7 +58,7 @@ extern "C" bool wolf3d_i2s_init(void) {
     }
     memset(tx_buf, 0, tx_buf_bytes);
 
-    /* GPIO40 ist auf T-Embed sowohl LCD-RST als auch I2S-WS — vor Init reset. */
+    /* On T-Embed GPIO40 is both LCD-RST and I2S-WS; reset it before init. */
     gpio_reset_pin((gpio_num_t)BOARD_PIN_SPEAKER_WCLK);
 
     i2s_chan_config_t chan_cfg = I2S_CHANNEL_DEFAULT_CONFIG(I2S_NUM_0, I2S_ROLE_MASTER);

@@ -170,6 +170,11 @@ char    *skullName[2] = {"M_SKULL1","M_SKULL2"};
 // current menudef
 menu_t*	currentMenu;                          
 
+boolean M_MenuHasParent(void)
+{
+    return currentMenu != NULL && currentMenu->prevMenu != NULL;
+}
+
 //
 // PROTOTYPES
 //

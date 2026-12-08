@@ -30,6 +30,7 @@ extern const uint16_t doom_splash_rgb565[320 * 170];
  * (e.g. the Quit Game confirmation). */
 extern boolean menuactive;
 extern int     messageToPrint;
+boolean M_MenuHasParent(void);
 
 #define DOOM_WAD_PATH "/ext/apps_data/doom/doom1.wad"
 
@@ -73,7 +74,8 @@ static void doom_release_use_cb(void* ctx) {
 }
 
 /* Input mapping for T-Embed (2 buttons + rotary encoder):
- *   Side key short       → USE (open doors, press switches)
+ *   Side key short       → USE in gameplay; in a menu: previous menu,
+ *                          or close the menu at the top level
  *   Side key long        → ESCAPE (opens/closes the Doom menu)
  *   Encoder click short  → FIRE in gameplay, ENTER in the menu
  *   Encoder click long   → walk FORWARD (held)
@@ -90,7 +92,14 @@ static void doom_input_callback(const void* value, void* ctx) {
     /* Side key: short = USE (held ~120 ms so Doom's gamekeydown[key_use]
      * stays true when G_BuildTiccmd samples it), long = ESCAPE toggle. */
     if(event->key == InputKeyBack) {
-        if(event->type == InputTypeShort) {
+        if(event->type == InputTypeShort && (menuactive || messageToPrint)) {
+            /* In a menu Back steps out: previous menu, or close the menu
+             * (and any message box) when already at the top level. */
+            unsigned char dk = (!messageToPrint && M_MenuHasParent()) ? KEY_BACKSPACE :
+                                                                         KEY_ESCAPE;
+            doom_flipper_push_key(1, dk);
+            doom_flipper_push_key(0, dk);
+        } else if(event->type == InputTypeShort) {
             doom_flipper_push_key(1, KEY_USE);
             furi_timer_start(app->release_use, pdMS_TO_TICKS(120));
         } else if(event->type == InputTypeLong) {

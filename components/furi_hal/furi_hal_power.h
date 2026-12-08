@@ -27,6 +27,14 @@ void furi_hal_power_sleep(void);
 
 uint8_t furi_hal_power_get_pct(void);
 uint8_t furi_hal_power_get_bat_health_pct(void);
+
+/** Fix the CPU clock: 80, 160 or 240 MHz. Peripheral clocks do not change.
+ * @return true if the clock was applied
+ */
+bool furi_hal_power_set_cpu_mhz(uint32_t mhz);
+
+/** Current CPU clock in MHz. */
+uint32_t furi_hal_power_get_cpu_mhz(void);
 bool furi_hal_power_is_charging(void);
 bool furi_hal_power_is_charging_done(void);
 

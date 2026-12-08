@@ -17,6 +17,8 @@
 #include <sys/time.h>
 #include <esp_log.h>
 #include <esp_sleep.h>
+#include <esp_pm.h>
+#include <esp_private/esp_clk.h>
 #include <soc/soc_caps.h>
 #include <driver/i2c.h>
 #include <esp_system.h>
@@ -523,6 +525,7 @@ void furi_hal_power_shutdown(void) {
     gpio_deep_sleep_hold_dis();
     /* Last thing before the lights go out. */
     power_sleep_mark();
+    furi_hal_rtc_alarm_prepare_sleep();
     furi_hal_rtc_prepare_for_shutdown();
 
     esp_deep_sleep_start();
@@ -535,6 +538,30 @@ void furi_hal_power_off(void) {
 FURI_NORETURN void furi_hal_power_reset(void) {
     esp_restart();
     __builtin_unreachable();
+}
+
+bool furi_hal_power_set_cpu_mhz(uint32_t mhz) {
+    if(mhz != 80 && mhz != 160 && mhz != 240) return false;
+#if CONFIG_PM_ENABLE
+    /* min == max: no frequency scaling, APB stays at 80 MHz for all three. */
+    esp_pm_config_t cfg = {
+        .max_freq_mhz = (int)mhz,
+        .min_freq_mhz = (int)mhz,
+        .light_sleep_enable = false,
+    };
+    const esp_err_t err = esp_pm_configure(&cfg);
+    if(err != ESP_OK) {
+        ESP_LOGW(TAG, "CPU %lu MHz: %s", (unsigned long)mhz, esp_err_to_name(err));
+        return false;
+    }
+    return true;
+#else
+    return false;
+#endif
+}
+
+uint32_t furi_hal_power_get_cpu_mhz(void) {
+    return (uint32_t)(esp_clk_cpu_freq() / 1000000);
 }
 
 bool furi_hal_power_enable_otg(void) {

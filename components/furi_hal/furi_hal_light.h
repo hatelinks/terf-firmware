@@ -83,6 +83,9 @@ void furi_hal_light_policy_bind(
     const volatile float* backlight_brightness,
     const volatile float* backlight_night_shift);
 
+/** Battery saver: keep the ring dark for every writer, system calls included. */
+void furi_hal_light_policy_set_saver(bool enabled);
+
 /** Backlight ceiling (0-255) the policy allows right now. */
 uint8_t furi_hal_light_policy_backlight_max(void);
 

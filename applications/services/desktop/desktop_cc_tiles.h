@@ -29,6 +29,7 @@ typedef enum {
     CcLedRing,
     CcFlashlight,
     CcAirplane,
+    CcProfile,
     CcIdCount,
 } CcId;
 

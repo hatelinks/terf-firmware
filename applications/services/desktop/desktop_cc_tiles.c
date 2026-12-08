@@ -7,7 +7,11 @@
 
 #define CC_TILES_PATH    INT_PATH(".cc_tiles.settings")
 #define CC_TILES_MAGIC   0x43
-#define CC_TILES_VERSION 1
+#define CC_TILES_VERSION 2
+
+/* v1 had no Profile tile; its layout is the first entries of v2. */
+#define CC_TILES_V1_VERSION 1
+#define CC_TILES_V1_COUNT   CcProfile
 
 static const char* const cc_tile_names[CcIdCount] = {
     [CcBluetooth] = "Bluetooth",
@@ -28,6 +32,7 @@ static const char* const cc_tile_names[CcIdCount] = {
     [CcLedRing] = "LED ring",
     [CcFlashlight] = "Flashlight",
     [CcAirplane] = "Radio off",
+    [CcProfile] = "Power profile",
 };
 
 /* Default order: the previous fixed list, then the new tiles. */
@@ -40,6 +45,7 @@ static const CcId cc_tiles_default_order[] = {
     CcBluetooth,
     CcWifi,
     CcAirplane,
+    CcProfile,
     CcLedRing,
     CcWebFs,
     CcMesh,
@@ -58,8 +64,20 @@ void desktop_cc_tiles_default(DesktopCcTiles* tiles) {
 void desktop_cc_tiles_load(DesktopCcTiles* tiles) {
     furi_check(tiles);
     if(!saved_struct_load(CC_TILES_PATH, tiles, sizeof(*tiles), CC_TILES_MAGIC, CC_TILES_VERSION)) {
-        desktop_cc_tiles_default(tiles);
-        return;
+        memset(tiles, 0, sizeof(*tiles));
+        if(!saved_struct_load(
+               CC_TILES_PATH, tiles, CC_TILES_V1_COUNT, CC_TILES_MAGIC, CC_TILES_V1_VERSION)) {
+            desktop_cc_tiles_default(tiles);
+            return;
+        }
+        /* Keep the user's layout and append the new tile at the end. */
+        uint8_t last = 0;
+        for(size_t i = 0; i < CC_TILES_V1_COUNT; i++) {
+            if(tiles->position[i] <= CC_TILES_V1_COUNT && tiles->position[i] > last) {
+                last = tiles->position[i];
+            }
+        }
+        tiles->position[CcProfile] = last + 1;
     }
     for(size_t i = 0; i < CcIdCount; i++) {
         if(tiles->position[i] > CcIdCount) tiles->position[i] = 0;

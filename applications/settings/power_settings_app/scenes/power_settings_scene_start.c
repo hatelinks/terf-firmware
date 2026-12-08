@@ -21,6 +21,35 @@ const char* const charge_supress_percent_text[CHARGE_SUPRESS_PERCENT_COUNT] =
 
 const uint32_t charge_supress_percent_value[CHARGE_SUPRESS_PERCENT_COUNT] = {0, 90, 85, 80, 75, 70};
 
+#define PROFILE_COUNT 4
+static const uint8_t profile_value[PROFILE_COUNT] = {
+    PowerProfileEconomy,
+    PowerProfileBalanced,
+    PowerProfileGames,
+    PowerProfileManual,
+};
+
+#define CPU_MHZ_COUNT 3
+static const char* const cpu_mhz_text[CPU_MHZ_COUNT] = {"80MHz", "160MHz", "240MHz"};
+static const uint32_t cpu_mhz_div_value[CPU_MHZ_COUNT] = {8, 16, 24};
+
+static void power_settings_scene_start_profile_changed(VariableItem* item) {
+    PowerSettingsApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->settings.profile = profile_value[index];
+    variable_item_set_current_value_text(item, power_profile_name(profile_value[index]));
+    /* Apply at once so the change can be felt before leaving the menu. */
+    power_api_set_settings(app->power, &app->settings);
+}
+
+static void power_settings_scene_start_cpu_changed(VariableItem* item) {
+    PowerSettingsApp* app = variable_item_get_context(item);
+    uint8_t index = variable_item_get_current_value_index(item);
+    app->settings.manual_cpu_mhz_div = cpu_mhz_div_value[index];
+    variable_item_set_current_value_text(item, cpu_mhz_text[index]);
+    power_api_set_settings(app->power, &app->settings);
+}
+
 // change variable_item_list visible text and charge_supress_percent_settings when user change item in variable_item_list
 static void power_settings_scene_start_charge_supress_percent_changed(VariableItem* item) {
     PowerSettingsApp* app = variable_item_get_context(item);
@@ -84,6 +113,30 @@ void power_settings_scene_start_on_enter(void* context) {
         CHARGE_SUPRESS_PERCENT_COUNT);
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, charge_supress_percent_text[value_index]);
+
+    item = variable_item_list_add(
+        variable_item_list,
+        "Profile",
+        PROFILE_COUNT,
+        power_settings_scene_start_profile_changed,
+        app);
+    value_index = 1;
+    for(uint8_t i = 0; i < PROFILE_COUNT; i++) {
+        if(profile_value[i] == app->settings.profile) value_index = i;
+    }
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, power_profile_name(profile_value[value_index]));
+
+    item = variable_item_list_add(
+        variable_item_list,
+        "Manual CPU",
+        CPU_MHZ_COUNT,
+        power_settings_scene_start_cpu_changed,
+        app);
+    value_index = value_index_uint32(
+        app->settings.manual_cpu_mhz_div, cpu_mhz_div_value, CPU_MHZ_COUNT);
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, cpu_mhz_text[value_index]);
 
     variable_item_list_set_selected_item(
         variable_item_list,

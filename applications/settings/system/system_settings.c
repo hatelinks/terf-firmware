@@ -3,6 +3,7 @@
 #include <lib/toolbox/value_index.h>
 #include <locale/locale.h>
 #include <furi_hal_ext_pins.h>
+#include <furi_hal_region.h>
 
 const char* const log_level_text[] = {
     "Default",
@@ -45,6 +46,30 @@ static void log_device_changed(VariableItem* item) {
     uint8_t index = variable_item_get_current_value_index(item);
     variable_item_set_current_value_text(item, log_device_text[index]);
     furi_hal_rtc_set_log_device(log_device_value[index]);
+}
+
+/* Radio region: Off by default, so nothing is limited until one is chosen. */
+static void radio_region_changed(VariableItem* item) {
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, furi_hal_region_id_name((FuriHalRegionId)index));
+    furi_hal_region_set_id((FuriHalRegionId)index);
+}
+
+static const char* const tx_power_text[] = {
+    "Normal",
+    "Max",
+};
+
+static void wifi_tx_changed(VariableItem* item) {
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, tx_power_text[index]);
+    furi_hal_region_tx_max_set(FuriHalRadioWifi, index == 1);
+}
+
+static void ble_tx_changed(VariableItem* item) {
+    uint8_t index = variable_item_get_current_value_index(item);
+    variable_item_set_current_value_text(item, tx_power_text[index]);
+    furi_hal_region_tx_max_set(FuriHalRadioBle, index == 1);
 }
 
 /* GPIO43/44 are shared by the nRF24 and the UART0 log. */
@@ -271,6 +296,24 @@ SystemSettings* system_settings_alloc(void) {
         locale_get_date_format(), date_format_value, COUNT_OF(date_format_value));
     variable_item_set_current_value_index(item, value_index);
     variable_item_set_current_value_text(item, date_format_text[value_index]);
+
+    item = variable_item_list_add(
+        app->var_item_list, "Radio Region", FuriHalRegionIdCount, radio_region_changed, app);
+    value_index = furi_hal_region_get_id();
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, furi_hal_region_id_name(value_index));
+
+    item = variable_item_list_add(
+        app->var_item_list, "WiFi TX Power", COUNT_OF(tx_power_text), wifi_tx_changed, app);
+    value_index = furi_hal_region_tx_max_get(FuriHalRadioWifi) ? 1 : 0;
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, tx_power_text[value_index]);
+
+    item = variable_item_list_add(
+        app->var_item_list, "BLE TX Power", COUNT_OF(tx_power_text), ble_tx_changed, app);
+    value_index = furi_hal_region_tx_max_get(FuriHalRadioBle) ? 1 : 0;
+    variable_item_set_current_value_index(item, value_index);
+    variable_item_set_current_value_text(item, tx_power_text[value_index]);
 
     item = variable_item_list_add(
         app->var_item_list, "Log Level", COUNT_OF(log_level_text), log_level_changed, app);

@@ -91,6 +91,7 @@ struct Desktop {
     ViewPort* clock_viewport;
     ViewPort* stealth_mode_icon_viewport;
     ViewPort* wake_icon_viewport;
+    ViewPort* tx_boost_icon_viewport;
 
     Loader* loader;
     Storage* storage;

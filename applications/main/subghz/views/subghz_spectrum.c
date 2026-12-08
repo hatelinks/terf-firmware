@@ -66,7 +66,7 @@ struct SubGhzSpectrum {
     uint16_t w;
     uint16_t h;
     uint16_t* fb; // PSRAM, w*h RGB565 (byte-swapped)
-    uint16_t* stripe; // DRAM DMA, w*STRIPE_H
+    uint16_t* stripe; // DRAM DMA, 2 stripes of w*STRIPE_H used in turn
     uint8_t* wf; // PSRAM, WF_ROWS_MAX*BINS normalized power (0..255)
 
     volatile bool running;
@@ -335,11 +335,17 @@ static void subghz_spectrum_compose(SubGhzSpectrum* s) {
 static void subghz_spectrum_blit(SubGhzSpectrum* s) {
     const int w = s->w;
     const int h = s->h;
+    /* esp_lcd sends a stripe by DMA after draw_bitmap returns, so the two
+     * halves are filled in turn: a stripe is only refilled once the next
+     * draw call has waited for its transfer. */
+    size_t half = 0;
     furi_hal_spi_bus_lock();
     for(int y0 = 0; y0 < h; y0 += STRIPE_H) {
         int rows = (y0 + STRIPE_H > h) ? (h - y0) : STRIPE_H;
-        memcpy(s->stripe, &s->fb[(size_t)y0 * w], (size_t)rows * w * sizeof(uint16_t));
-        esp_lcd_panel_draw_bitmap(s->panel, 0, y0, w, y0 + rows, s->stripe);
+        uint16_t* stripe = &s->stripe[half];
+        half = half ? 0 : (size_t)w * STRIPE_H;
+        memcpy(stripe, &s->fb[(size_t)y0 * w], (size_t)rows * w * sizeof(uint16_t));
+        esp_lcd_panel_draw_bitmap(s->panel, 0, y0, w, y0 + rows, stripe);
     }
     furi_hal_spi_bus_unlock();
 }
@@ -500,7 +506,7 @@ void subghz_spectrum_start(SubGhzSpectrum* instance) {
         heap_caps_malloc((size_t)instance->w * instance->h * sizeof(uint16_t), MALLOC_CAP_SPIRAM);
     instance->wf = heap_caps_malloc((size_t)WF_ROWS_MAX * BINS, MALLOC_CAP_SPIRAM);
     instance->stripe =
-        heap_caps_malloc((size_t)instance->w * STRIPE_H * sizeof(uint16_t), MALLOC_CAP_DMA);
+        heap_caps_malloc((size_t)instance->w * STRIPE_H * 2 * sizeof(uint16_t), MALLOC_CAP_DMA);
 
     instance->center = 433920000UL;
     instance->span = 6000000UL;

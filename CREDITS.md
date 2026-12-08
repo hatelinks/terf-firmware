@@ -146,7 +146,6 @@ mic_level · mic_logger · mic_sonar · mic_waterfall · tone_gen · ultrasonic 
 | flipper_xremote | [@kala13x](https://github.com/kala13x) | [flipper-xremote](https://github.com/kala13x/flipper-xremote) | GPLv3 |
 | protopirate | The Pirates' Plunder | [protopirate.net](https://protopirate.net/ProtoPirate) | GPLv3 |
 | wmbuster | wm-buster / i12bp8 | [wmbuster](https://github.com/i12bp8/wmbuster) | GPLv3 |
-| tamagotchi_p1 | cyanic; tamalib by Jean-Christophe Rona | [repo](https://github.com/GMMan/flipperzero-tamagotch-p1) | GPLv2 |
 | blackjack, blackjack_split | Tibor Tálosi | — | MIT |
 | asteroids | Salvatore Sanfilippo | — | see source |
 | pong | nmrr | [github.com/nmrr](https://github.com/nmrr) | CC0-1.0 |
